@@ -21,6 +21,7 @@ import static android.view.Display.DEFAULT_DISPLAY;
 
 import static com.android.systemui.shared.system.QuickStepContract.isGesturalMode;
 
+import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
@@ -35,11 +36,15 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.database.ContentObserver;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.RemoteException;
 import android.os.SystemProperties;
+import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
@@ -122,6 +127,8 @@ public class RotationButtonController {
     private boolean mSkipOverrideUserLockPrefsOnce;
     private final int mLightIconColor;
     private final int mDarkIconColor;
+    private boolean mButtonEnabled = true;
+    private ContentObserver mButtonEnabledObserver;
 
     @DrawableRes
     private final int mIconCcwStart0ResId;
@@ -233,6 +240,37 @@ public class RotationButtonController {
         mRotationPolicyWrapper = rotationPolicyWrapper;
 
         mBgExecutor = context.getMainExecutor();
+
+        final boolean canAccessAllUsers = mContext.checkSelfPermission(
+                Manifest.permission.INTERACT_ACROSS_USERS_FULL) == PackageManager.PERMISSION_GRANTED;
+        mButtonEnabled = readButtonEnabled(canAccessAllUsers);
+        mButtonEnabledObserver = new ContentObserver(mUiHandler) {
+            @Override
+            public void onChange(boolean selfChange, Uri uri) {
+                if (uri != null && Settings.System.ENABLE_ROTATION_BUTTON.equals(
+                        uri.getLastPathSegment())) {
+                    mButtonEnabled = readButtonEnabled(canAccessAllUsers);
+                }
+            }
+        };
+        if (canAccessAllUsers) {
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.ENABLE_ROTATION_BUTTON), false,
+                    mButtonEnabledObserver, UserHandle.USER_ALL);
+        } else {
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(Settings.System.ENABLE_ROTATION_BUTTON), false,
+                    mButtonEnabledObserver);
+        }
+    }
+
+    private boolean readButtonEnabled(boolean canAccessAllUsers) {
+        if (canAccessAllUsers) {
+            return Settings.System.getIntForUser(mContext.getContentResolver(),
+                    Settings.System.ENABLE_ROTATION_BUTTON, 1, UserHandle.USER_CURRENT) == 1;
+        }
+        return Settings.System.getInt(mContext.getContentResolver(),
+                Settings.System.ENABLE_ROTATION_BUTTON, 1) == 1;
     }
 
     public void setRotationButton(RotationButton rotationButton,
@@ -281,6 +319,10 @@ public class RotationButtonController {
      */
     public void onDestroy() {
         unregisterListeners();
+        if (mButtonEnabledObserver != null) {
+            mContext.getContentResolver().unregisterContentObserver(mButtonEnabledObserver);
+            mButtonEnabledObserver = null;
+        }
         clearRotationButton();
     }
 
@@ -485,7 +527,7 @@ public class RotationButtonController {
 
         int windowRotation = mWindowRotationProvider.get();
 
-        if (!mRotationButton.acceptRotationProposal()) {
+        if (!mButtonEnabled || !mRotationButton.acceptRotationProposal()) {
             return;
         }
 
