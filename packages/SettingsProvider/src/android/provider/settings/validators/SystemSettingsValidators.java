@@ -289,5 +289,8 @@ public class SystemSettingsValidators {
                 new PackageNameListValidator(","));
         VALIDATORS.put(System.ENABLE_ROTATION_BUTTON, BOOLEAN_VALIDATOR);
         VALIDATORS.put("disable_flash_sms", BOOLEAN_VALIDATOR);
+        VALIDATORS.put("shake_gestures_enabled", BOOLEAN_VALIDATOR);
+        VALIDATORS.put("shake_gestures_action", new InclusiveIntegerRangeValidator(0, 15));
+        VALIDATORS.put("shake_gestures_intensity", new InclusiveIntegerRangeValidator(1, 12));
     }
 }
