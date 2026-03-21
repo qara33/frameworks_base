@@ -288,5 +288,6 @@ public class SystemSettingsValidators {
                 System.ACCESSIBILITY_FORCE_INVERT_COLOR_OVERRIDE_PACKAGES_TO_DISABLE,
                 new PackageNameListValidator(","));
         VALIDATORS.put(System.ENABLE_ROTATION_BUTTON, BOOLEAN_VALIDATOR);
+        VALIDATORS.put("disable_flash_sms", BOOLEAN_VALIDATOR);
     }
 }
