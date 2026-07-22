@@ -579,6 +579,14 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.FAKE_LOCATION_LAT, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.FAKE_LOCATION_LNG, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.FAKE_LOCATION_APPS, ANY_STRING_VALIDATOR);
+        VALIDATORS.put(android.app.AppLockExtras.SETTING_AUTO_BIOMETRIC_PROMPT,
+                BOOLEAN_VALIDATOR);
+        VALIDATORS.put(android.app.AppLockExtras.SETTING_RELOCK_BEHAVIOR,
+                new InclusiveIntegerRangeValidator(0, 1));
+        VALIDATORS.put(android.app.AppLockExtras.SETTING_GRACE_PERIOD_MS,
+                NONE_NEGATIVE_LONG_VALIDATOR);
+        VALIDATORS.put(android.app.AppLockExtras.SETTING_SEPARATE_CREDENTIAL_TYPE,
+                new InclusiveIntegerRangeValidator(0, 2));
         VALIDATORS.put(Secure.AX_DYNAMIC_BAR_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.AX_DYNAMIC_BAR_EVENTS, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.AX_DYNAMIC_BAR_KEYGUARD_ENABLED, BOOLEAN_VALIDATOR);
