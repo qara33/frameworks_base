@@ -94,12 +94,13 @@ class UdfpsHelper(
     private val alphaAnimator = ValueAnimator().apply {
         duration = 800L
         addUpdateListener { animator ->
-            view.alpha = animator.animatedValue as Float
             dimLayoutParams.alpha = animator.animatedValue as Float
-            try {
-                windowManager.updateViewLayout(view, dimLayoutParams)
-            } catch (e: IllegalArgumentException) {
-                Log.e(TAG, "View not attached to WindowManager", e)
+            if (view.isAttachedToWindow) {
+                try {
+                    windowManager.updateViewLayout(view, dimLayoutParams)
+                } catch (e: IllegalArgumentException) {
+                    Log.e(TAG, "View not attached to WindowManager", e)
+                }
             }
         }
     }
@@ -157,9 +158,9 @@ class UdfpsHelper(
 
         Log.i(TAG, "Adjusted Brightness: $adjustedBrightness, Alpha: $targetAlpha")
 
-        alphaAnimator.setFloatValues(view.alpha, targetAlpha)
-        // Set the dim for both the view and the layout
-        view.alpha = targetAlpha
+        alphaAnimator.cancel()
+        alphaAnimator.setFloatValues(dimLayoutParams.alpha, targetAlpha)
+        // Keep the black view opaque: view and window alpha multiply during composition.
         dimLayoutParams.alpha = targetAlpha
     }
 
@@ -174,7 +175,10 @@ class UdfpsHelper(
     }
 
     fun removeDimLayer() {
-        windowManager.removeView(view)
+        alphaAnimator.cancel()
+        if (view.isAttachedToWindow) {
+            windowManager.removeView(view)
+        }
         displayManager.unregisterDisplayListener(displayListener)
     }
 
