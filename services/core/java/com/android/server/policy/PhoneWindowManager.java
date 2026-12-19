@@ -692,6 +692,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     private Action mAppSwitchLongPressAction;
     private Action mEdgeLongSwipeAction;
     private Action mShakeGestureAction;
+    private int mShakeGestureActionValue;
+    private ShakeGestureService mShakeGestures;
+    private PowerManager.WakeLock mShakeGestureWakeLock;
 
     // support for activating the lock screen while the screen is on
     private HashSet<Integer> mAllowLockscreenWhenOnDisplays = new HashSet<>();
@@ -1070,8 +1073,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             resolver.registerContentObserver(LineageSettings.System.getUriFor(
                     LineageSettings.System.VOLUME_ANSWER_CALL), false, this,
                     UserHandle.USER_ALL);
-            resolver.registerContentObserver(LineageSettings.System.getUriFor(
-                    LineageSettings.System.KEY_SHAKE_GESTURE_ACTION), false, this,
+            resolver.registerContentObserver(Settings.System.getUriFor(
+                    "shake_gestures_action"), false, this,
                     UserHandle.USER_ALL);
             updateSettings();
         }
@@ -2732,6 +2735,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 "PhoneWindowManager.mBroadcastWakeLock");
         mPowerKeyWakeLock = mPowerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
                 "PhoneWindowManager.mPowerKeyWakeLock");
+        mShakeGestureWakeLock = mPowerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,
+                "PhoneWindowManager.mShakeGestureWakeLock");
+        mShakeGestureWakeLock.setReferenceCounted(false);
         mLidKeyboardAccessibility = mContext.getResources().getInteger(
                 com.android.internal.R.integer.config_lidKeyboardAccessibility);
         mLidNavigationAccessibility = mContext.getResources().getInteger(
@@ -3420,9 +3426,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
                 mEdgeLongSwipeAction);
 
-        mShakeGestureAction = Action.fromSettings(resolver,
-                LineageSettings.System.KEY_SHAKE_GESTURE_ACTION,
-                Action.NOTHING);
+        mShakeGestureActionValue = Settings.System.getIntForUser(
+                resolver, "shake_gestures_action",
+                Action.NOTHING.ordinal(), UserHandle.USER_CURRENT);
+        mShakeGestureAction = (mShakeGestureActionValue == ShakeGestureService.ACTION_FLASHLIGHT)
+                ? Action.NOTHING
+                : Action.fromIntSafe(mShakeGestureActionValue);
 
         mShortPressOnWindowBehavior = SHORT_PRESS_WINDOW_NOTHING;
         if (mPackageManager.hasSystemFeature(FEATURE_PICTURE_IN_PICTURE)) {
@@ -6222,6 +6231,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         setPendingSleepingGroup(Display.INVALID_DISPLAY_GROUP);
 
         mDefaultDisplayPolicy.setAwake(false);
+        if (mShakeGestures != null) {
+            mShakeGestures.setInteractive(false);
+        }
 
         // We must get this work done here because the power manager will drop
         // the wake lock and let the system suspend once this function returns.
@@ -6262,6 +6274,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mIsGoingToSleep = false;
         setPendingWakingUpGroup(displayGroupId);
         mDefaultDisplayPolicy.setAwake(true);
+        if (mShakeGestures != null) {
+            mShakeGestures.setInteractive(true);
+        }
 
         // Since goToSleep performs these functions synchronously, we must
         // do the same here.  We cannot post this work to a handler because
@@ -6737,6 +6752,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mShakeGestures = ShakeGestureService.getInstance(mContext, new ShakeGestureService.ShakeGesturesCallbacks() {
             @Override
             public void onShake() {
+                if (mShakeGestureActionValue == ShakeGestureService.ACTION_FLASHLIGHT) {
+                    if (mShakeGestureWakeLock != null) {
+                        mShakeGestureWakeLock.acquire(500L);
+                    }
+                    mHandler.sendEmptyMessage(MSG_TOGGLE_TORCH);
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, "Shake Flashlight");
+                    return;
+                }
                 if (mShakeGestureAction == Action.NOTHING)
                     return;
                 long now = SystemClock.uptimeMillis();
