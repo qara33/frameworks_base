@@ -695,6 +695,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     private int mShakeGestureActionValue;
     private ShakeGestureService mShakeGestures;
     private PowerManager.WakeLock mShakeGestureWakeLock;
+    private ThreeFingersSwipeListener mThreeFingersSwipe;
+    private boolean mThreeFingerGestureEnabled;
 
     // support for activating the lock screen while the screen is on
     private HashSet<Integer> mAllowLockscreenWhenOnDisplays = new HashSet<>();
@@ -1075,6 +1077,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(Settings.System.getUriFor(
                     "shake_gestures_action"), false, this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(Settings.System.getUriFor(
+                    "three_finger_gesture"), false, this,
                     UserHandle.USER_ALL);
             updateSettings();
         }
@@ -3432,6 +3437,12 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mShakeGestureAction = (mShakeGestureActionValue == ShakeGestureService.ACTION_FLASHLIGHT)
                 ? Action.NOTHING
                 : Action.fromIntSafe(mShakeGestureActionValue);
+
+        mThreeFingerGestureEnabled = Settings.System.getIntForUser(
+                resolver, "three_finger_gesture", 0, UserHandle.USER_CURRENT) == 1;
+        if (mThreeFingersSwipe != null) {
+            mThreeFingersSwipe.setEnabled(mThreeFingerGestureEnabled);
+        }
 
         mShortPressOnWindowBehavior = SHORT_PRESS_WINDOW_NOTHING;
         if (mPackageManager.hasSystemFeature(FEATURE_PICTURE_IN_PICTURE)) {
@@ -6312,6 +6323,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         setPendingWakingUpGroup(Display.INVALID_DISPLAY_GROUP);
         mKeyguardDelegate.onFinishedWakingUp();
+        if (mThreeFingersSwipe != null && mThreeFingerGestureEnabled) {
+            mThreeFingersSwipe.refresh();
+        }
         if (mDisplayFoldController != null) {
             mDisplayFoldController.finishedWakingUp();
         }
@@ -6771,6 +6785,14 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             }
         });
         mShakeGestures.onStart();
+
+        mThreeFingersSwipe = new ThreeFingersSwipeListener(mContext,
+                () -> mHandler.post(() -> {
+                    takeScreenshot(TAKE_SCREENSHOT_FULLSCREEN, SCREENSHOT_KEY_OTHER);
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                            "Three Fingers Swipe");
+                }));
+        mThreeFingersSwipe.setEnabled(mThreeFingerGestureEnabled);
 
         mDockObserverInternal = LocalServices.getService(DockObserverInternal.class);
         if (mDockObserverInternal != null) {
