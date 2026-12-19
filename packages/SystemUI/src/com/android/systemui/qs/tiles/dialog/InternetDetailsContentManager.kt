@@ -1341,6 +1341,10 @@ constructor(
             override fun onSatelliteModemStateChanged(state: Int) {
                 updateContent(shouldUpdateMobileNetwork = true)
             }
+
+            override fun onHotspotChanged() {
+                updateContent(shouldUpdateMobileNetwork = true)
+            }
         }
 
     enum class InternetDetailsEvent(private val id: Int) : UiEventLogger.UiEventEnum {
