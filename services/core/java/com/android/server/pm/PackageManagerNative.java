@@ -77,7 +77,33 @@ final class PackageManagerNative extends IPackageManagerNative.Stub {
     public PackageInfoNative getPackageInfoWithSigningInfo(String packageName, int userId) {
         PackageInfo pInfo = mPm.snapshotComputer().getPackageInfo(packageName,
                 PackageManager.GET_SIGNING_CERTIFICATES, userId);
-        if (pInfo == null)  {
+        return toPackageInfoNative(packageName, pInfo);
+    }
+
+    private PackageInfoNative getPackageInfoWithSigningInfoForUid(String packageName, int userId,
+            int filterCallingUid) {
+        final boolean isSystemNativeCaller =
+                UserHandle.getAppId(filterCallingUid) < android.os.Process.FIRST_APPLICATION_UID;
+        final PackageInfo pInfo;
+        if (isSystemNativeCaller) {
+            final long token = Binder.clearCallingIdentity();
+            try {
+                pInfo = mPm.snapshotComputer().getPackageInfoInternal(packageName,
+                        PackageManager.VERSION_CODE_HIGHEST,
+                        PackageManager.GET_SIGNING_CERTIFICATES, filterCallingUid, userId);
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        } else {
+            pInfo = mPm.snapshotComputer().getPackageInfoInternal(packageName,
+                    PackageManager.VERSION_CODE_HIGHEST,
+                    PackageManager.GET_SIGNING_CERTIFICATES, filterCallingUid, userId);
+        }
+        return toPackageInfoNative(packageName, pInfo);
+    }
+
+    private static PackageInfoNative toPackageInfoNative(String packageName, PackageInfo pInfo) {
+        if (pInfo == null) {
             return null;
         }
 
@@ -113,6 +139,7 @@ final class PackageManagerNative extends IPackageManagerNative.Stub {
 
     @Override
     public PackageInfoNative[] getPackageInfoWithSigningInfoForUid(int uid) throws RemoteException {
+        final int callingUid = Binder.getCallingUid();
         String[] packageNames = mPm.snapshotComputer().getPackagesForUid(uid);
         if (packageNames == null) {
             return null;
@@ -121,7 +148,8 @@ final class PackageManagerNative extends IPackageManagerNative.Stub {
         int userId = UserHandle.getUserId(uid);
         PackageInfoNative[] result = new PackageInfoNative[packageNames.length];
         for (int i = 0; i < packageNames.length; i++) {
-            result[i] = getPackageInfoWithSigningInfo(packageNames[i], userId);
+            result[i] = getPackageInfoWithSigningInfoForUid(
+                    packageNames[i], userId, callingUid);
         }
         return result;
     }
