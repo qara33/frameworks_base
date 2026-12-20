@@ -313,4 +313,8 @@
 
     <!-- Identifier for the phishing animated smart action. -->
     <item type="id" name="is_phishing_animated_action" />
+
+    <!-- Dynamic Bar keyguard chip -->
+    <item type="id" name="ax_dynamic_bar_keyguard_chip" />
+    <item type="id" name="ax_dynamic_bar_keyguard_tap_catcher" />
 </resources>

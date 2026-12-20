@@ -79,4 +79,7 @@
 
     <!-- Whether to force notifications to take up the full width of the screen in landscape -->
     <bool name="config_fullWidthNotificationsInLandscape">false</bool>
+
+    <!-- Divider for battery current info (1000 = uA to mA) -->
+    <integer name="config_currentInfoDivider" translatable="false">1000</integer>
 </resources>
