@@ -381,16 +381,23 @@ public class ScrimView extends View {
         }
     }
 
+    private float mAppliedBlurRadius = 0.0f;
+
     /**
      * Blur the view with the specific blur radius or clear any blurs if the radius is 0
      */
     public void setBlurRadius(float blurRadius) {
-        if (blurRadius > 0) {
+        float quantized = blurRadius <= 0.5f ? 0.0f : Math.round(blurRadius);
+        if (mAppliedBlurRadius == quantized) {
+            return;
+        }
+        mAppliedBlurRadius = quantized;
+        if (quantized > 0.0f) {
             debugLog("Apply blur RenderEffect to ScrimView " + mScrimName + " for radius "
-                    + blurRadius);
+                    + quantized);
             setRenderEffect(RenderEffect.createBlurEffect(
-                    blurRadius,
-                    blurRadius,
+                    quantized,
+                    quantized,
                     Shader.TileMode.CLAMP));
         } else {
             debugLog("Resetting blur RenderEffect to ScrimView " + mScrimName);

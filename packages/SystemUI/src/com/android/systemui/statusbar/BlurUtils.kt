@@ -62,6 +62,11 @@ constructor(
         }
 
     private var lastAppliedBlur = 0
+    private var lastAppliedOpaque = false
+    private var lastAppliedScale = 1.0f
+    private var hasAppliedBlurState = false
+    private var lastAppliedSurfaceControl: SurfaceControl? = null
+    private var lastAppliedSurfaceLayerId = -1
     private var lastTargetViewRootImpl: ViewRootImpl? = null
     private var _transactionApplier = SyncRtSurfaceTransactionApplier(null)
     @VisibleForTesting
@@ -138,13 +143,31 @@ constructor(
      * @param scale blur scale effect relative to 1.0
      */
     fun applyBlur(viewRootImpl: ViewRootImpl?, radius: Int, opaque: Boolean, scale: Float = 1.0f) {
-        if (viewRootImpl == null || !viewRootImpl.surfaceControl.isValid) {
+        val surfaceControl = viewRootImpl?.surfaceControl
+        if (surfaceControl == null || !surfaceControl.isValid) {
+            hasAppliedBlurState = false
+            lastAppliedSurfaceControl = null
+            lastAppliedSurfaceLayerId = -1
+            return
+        }
+        val surfaceLayerId = surfaceControl.layerId
+        val willApplyBlur = shouldBlur(radius)
+        val effectiveRadius = if (willApplyBlur) radius else lastAppliedBlur
+        val scaleUnchanged = kotlin.math.abs(lastAppliedScale - scale) < 0.0005f
+        if (
+            hasAppliedBlurState &&
+                lastAppliedSurfaceControl === surfaceControl &&
+                lastAppliedSurfaceLayerId == surfaceLayerId &&
+                lastAppliedBlur == effectiveRadius &&
+                lastAppliedOpaque == opaque &&
+                scaleUnchanged
+        ) {
             return
         }
         updateTransactionApplier(viewRootImpl)
         val builder =
-            SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
-        if (shouldBlur(radius)) {
+            SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(surfaceControl)
+        if (willApplyBlur) {
             builder.withBackgroundBlurRadius(radius)
             builder.withBackgroundBlurScale(scale)
             if (lastAppliedBlur == 0 && radius != 0) {
@@ -165,6 +188,11 @@ constructor(
             }
             lastAppliedBlur = radius
         }
+        lastAppliedOpaque = opaque
+        lastAppliedScale = scale
+        lastAppliedSurfaceControl = surfaceControl
+        lastAppliedSurfaceLayerId = surfaceLayerId
+        hasAppliedBlurState = true
         builder.withOpaque(opaque)
         transactionApplier.scheduleApply(builder.build())
     }
