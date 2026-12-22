@@ -561,5 +561,6 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.AX_DYNAMIC_BAR_ISLAND_STYLE,
                 new InclusiveIntegerRangeValidator(0, 1));
         VALIDATORS.put(Secure.HIDE_DEVELOPER_STATUS, ANY_STRING_VALIDATOR);
+        VALIDATORS.put(Secure.HIDE_APPLIST, ANY_STRING_VALIDATOR);
     }
 }
