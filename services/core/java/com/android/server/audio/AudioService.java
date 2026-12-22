@@ -236,7 +236,9 @@ import android.media.permission.SafeCloseable;
 import android.media.projection.IMediaProjection;
 import android.media.projection.IMediaProjectionCallback;
 import android.media.projection.IMediaProjectionManager;
+import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
@@ -429,6 +431,8 @@ public class AudioService extends IAudioService.Stub
 
     /** do not use directly, use getMediaSessionManager() which handles lazy initialization */
     @Nullable private volatile MediaSessionManager mMediaSessionManager;
+    private long mAdaptivePausedAtMs;
+    @Nullable private String mAdaptivePausedPkg;
 
     // the platform type affects volume and silent mode behavior
     private final int mPlatformType;
@@ -1966,6 +1970,71 @@ public class AudioService extends IAudioService.Stub
                 }
             };
 
+    private void handleAdaptivePlayback(int oldIndex, int newIndex) {
+        if (mContentResolver == null) {
+            return;
+        }
+        if (Settings.System.getIntForUser(
+                mContentResolver,
+                Settings.System.ADAPTIVE_PLAYBACK_ENABLED,
+                0,
+                UserHandle.USER_CURRENT) != 1) {
+            mAdaptivePausedAtMs = 0L;
+            mAdaptivePausedPkg = null;
+            return;
+        }
+        final long token = Binder.clearCallingIdentity();
+        try {
+            final MediaSessionManager msm = getMediaSessionManager();
+            if (msm == null) {
+                return;
+            }
+            if (oldIndex > 0 && newIndex == 0) {
+                final List<MediaController> controllers =
+                        msm.getActiveSessionsForUser(null, UserHandle.CURRENT);
+                for (MediaController controller : controllers) {
+                    final PlaybackState state = controller.getPlaybackState();
+                    if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
+                        controller.getTransportControls().pause();
+                        mAdaptivePausedAtMs = SystemClock.elapsedRealtime();
+                        mAdaptivePausedPkg = controller.getPackageName();
+                        return;
+                    }
+                }
+            } else if (oldIndex == 0 && newIndex > 0 && mAdaptivePausedAtMs > 0L) {
+                final long elapsedMs = SystemClock.elapsedRealtime() - mAdaptivePausedAtMs;
+                final int timeoutSec = Math.max(10, Math.min(600,
+                        Settings.System.getIntForUser(
+                                mContentResolver,
+                                Settings.System.ADAPTIVE_PLAYBACK_TIMEOUT,
+                                30,
+                                UserHandle.USER_CURRENT)));
+                final String targetPkg = mAdaptivePausedPkg;
+                mAdaptivePausedAtMs = 0L;
+                mAdaptivePausedPkg = null;
+                if (elapsedMs <= timeoutSec * 1000L && targetPkg != null) {
+                    final List<MediaController> controllers =
+                            msm.getActiveSessionsForUser(null, UserHandle.CURRENT);
+                    for (MediaController controller : controllers) {
+                        if (!targetPkg.equals(controller.getPackageName())) {
+                            continue;
+                        }
+                        final PlaybackState state = controller.getPlaybackState();
+                        if (state != null && state.getState() == PlaybackState.STATE_PAUSED) {
+                            controller.getTransportControls().play();
+                            return;
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Adaptive playback failed", e);
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    @Nullable
     private MediaSessionManager getMediaSessionManager() {
         if (mMediaSessionManager == null) {
             mMediaSessionManager = (MediaSessionManager) mContext
@@ -11266,6 +11335,11 @@ public class AudioService extends IAudioService.Stub
                                     // the previous intent
                                     sendBroadcastToAll(mVolumeChanged, null);
                                 }
+                            }
+                            if (mStreamType == AudioSystem.STREAM_MUSIC && mAudioHandler != null) {
+                                final int prevIdx = oldIndex;
+                                final int newIdx = index;
+                                mAudioHandler.post(() -> handleAdaptivePlayback(prevIdx, newIdx));
                             }
                         }
                     }

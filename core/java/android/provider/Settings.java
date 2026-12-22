@@ -6354,6 +6354,24 @@ public final class Settings {
         public static final String SHOW_APP_VOLUME = "show_app_volume";
 
         /**
+         * Whether to play a shutter sound when taking a screenshot (1 = on, 0 = muted)
+         * @hide
+         */
+        public static final String SCREENSHOT_SHUTTER_SOUND = "screenshot_shutter_sound";
+
+        /**
+         * Pause media when music volume hits 0 and resume when raised within timeout
+         * @hide
+         */
+        public static final String ADAPTIVE_PLAYBACK_ENABLED = "adaptive_playback_enabled";
+
+        /**
+         * Timeout in seconds for Adaptive Playback auto-resume
+         * @hide
+         */
+        public static final String ADAPTIVE_PLAYBACK_TIMEOUT = "adaptive_playback_timeout";
+
+        /**
          * Whether haptic feedback (Vibrate on tap) is enabled. The value is
          * boolean (1 or 0).
          *
@@ -20953,6 +20971,20 @@ public final class Settings {
          */
         @Readable
         public static final String WINDOW_IGNORE_SECURE = "window_ignore_secure";
+
+        /**
+         * Master toggle for per-package motion sensor blocking (1 = enabled, 0 = disabled)
+         * @hide
+         */
+        @Readable
+        public static final String SENSOR_BLOCK = "sensor_block";
+
+        /**
+         * Pipe-separated list of package names blocked from motion sensors when SENSOR_BLOCK=1
+         * @hide
+         */
+        @Readable
+        public static final String SENSOR_BLOCKED_APP = "sensor_blocked_app";
 
         /**
          * Setting indicating whether Low Power Standby is enabled, if supported.
