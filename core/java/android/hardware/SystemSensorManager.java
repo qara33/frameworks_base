@@ -42,6 +42,9 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.MemoryFile;
 import android.os.MessageQueue;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.ArraySet;
 import android.util.Log;
 import android.util.SparseArray;
 import android.util.SparseBooleanArray;
@@ -60,6 +63,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Sensor manager implementation that communicates with the built-in
@@ -151,6 +155,10 @@ public class SystemSensorManager extends SensorManager {
     private Optional<Boolean> mHasHighSamplingRateSensorsPermission = Optional.empty();
 
     private static ISensorClientListener sSensorClientListener;
+
+    private static final Object sBlockedAppsLock = new Object();
+    private static String sBlockedPackageList;
+    private static Set<String> sBlockedApps = Collections.emptySet();
 
     static {
         if (suspendSensorEventDeliveryOnFrozenPid()) {
@@ -274,6 +282,52 @@ public class SystemSensorManager extends SensorManager {
         return mFullDynamicSensorsList;
     }
 
+    private Set<String> getBlockedApps() {
+        String list = Settings.Global.getString(mContext.getContentResolver(),
+                Settings.Global.SENSOR_BLOCKED_APP);
+        if (list == null) {
+            list = "";
+        }
+        synchronized (sBlockedAppsLock) {
+            if (!list.equals(sBlockedPackageList)) {
+                final Set<String> apps = new ArraySet<>();
+                for (String app : TextUtils.split(list, "\\|")) {
+                    final String v = app.trim();
+                    if (!v.isEmpty()) apps.add(v);
+                }
+                sBlockedApps = apps;
+                sBlockedPackageList = list;
+            }
+            return sBlockedApps;
+        }
+    }
+
+    private boolean isBlockedApp(String packageName) {
+        return getBlockedApps().contains(packageName);
+    }
+
+    private boolean isSensorBlocked(Sensor sensor) {
+        if (mContext == null || sensor == null) {
+            return false;
+        }
+        if (Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.SENSOR_BLOCK, 0) != 1) {
+            return false;
+        }
+        final int sensorType = sensor.getType();
+        if (sensorType != Sensor.TYPE_SIGNIFICANT_MOTION
+                && sensorType != Sensor.TYPE_ACCELEROMETER
+                && sensorType != Sensor.TYPE_LINEAR_ACCELERATION) {
+            return false;
+        }
+        final String pkgName = mContext.getPackageName();
+        if (isBlockedApp(pkgName)) {
+            Log.w(TAG, "Preventing " + pkgName + " from using " + sensor.getStringType());
+            return true;
+        }
+        return false;
+    }
+
     /** @hide */
     @Override
     protected boolean registerListenerImpl(SensorEventListener listener, Sensor sensor,
@@ -289,6 +343,9 @@ public class SystemSensorManager extends SensorManager {
         }
         if (maxBatchReportLatencyUs < 0 || delayUs < 0) {
             Log.e(TAG, "maxBatchReportLatencyUs and delayUs should be non-negative");
+            return false;
+        }
+        if (isSensorBlocked(sensor)) {
             return false;
         }
         if (mSensorListeners.size() >= MAX_LISTENER_COUNT) {
@@ -371,6 +428,10 @@ public class SystemSensorManager extends SensorManager {
         if (listener == null) throw new IllegalArgumentException("listener cannot be null");
 
         if (sensor.getReportingMode() != Sensor.REPORTING_MODE_ONE_SHOT) return false;
+
+        if (isSensorBlocked(sensor)) {
+            return false;
+        }
 
         if (mTriggerListeners.size() >= MAX_LISTENER_COUNT) {
             throw new IllegalStateException("request failed, "

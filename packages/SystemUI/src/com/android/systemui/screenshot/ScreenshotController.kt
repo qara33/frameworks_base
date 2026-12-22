@@ -517,7 +517,15 @@ internal constructor(
             viewProxy.createScreenshotDropInAnimation(screenRect, showFlash).apply {
                 doOnEnd { onAnimationComplete?.run() }
                 // Play the shutter sound to notify that we've taken a screenshot
-                screenshotSoundController.playScreenshotSoundAsync()
+                if (Settings.System.getIntForUser(
+                        context.contentResolver,
+                        Settings.System.SCREENSHOT_SHUTTER_SOUND,
+                        1,
+                        UserHandle.USER_CURRENT,
+                    ) == 1
+                ) {
+                    screenshotSoundController.playScreenshotSoundAsync()
+                }
                 if (LogConfig.DEBUG_ANIM) {
                     Log.d(TAG, "starting post-screenshot animation")
                 }
