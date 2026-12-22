@@ -172,6 +172,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import com.android.internal.util.losplus.HideAppListUtils;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2640,7 +2641,45 @@ public class ComputerEngine implements Computer {
         }
         int appId = UserHandle.getAppId(callingUid);
         final SettingBase callingPs = mSettings.getSettingBase(appId);
+        if (shouldFilterApplicationCustom(ps, callingUid, callingPs, userId)) {
+            return true;
+        }
         return mAppsFilter.shouldFilterApplication(this, callingUid, callingPs, ps, userId);
+    }
+
+    private boolean isCallerHome(int callingUid, int userId) {
+        final String home = mDefaultAppProvider.getDefaultHome(userId);
+        return home != null && isCallerSameApp(home, callingUid);
+    }
+
+    private boolean isCallerSystem(int callingUid, @Nullable SettingBase callingPs) {
+        if (isSystemOrRootOrShell(callingUid)) {
+            return true;
+        }
+        if (callingPs == null) {
+            return false;
+        }
+        final int callingFlags = callingPs.getFlags();
+        return (callingFlags & ApplicationInfo.FLAG_SYSTEM) != 0
+                || (callingFlags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
+    }
+
+    private boolean shouldFilterApplicationCustom(
+            @Nullable PackageStateInternal ps, int callingUid,
+            @Nullable SettingBase callingPs, int userId) {
+        if (!HideAppListUtils.isBootCompleted() || ps == null || mContext == null) {
+            return false;
+        }
+        final String packageName = ps.getPackageName();
+        if (packageName == null) {
+            return false;
+        }
+        if (isCallerSystem(callingUid, callingPs)
+                || isCallerHome(callingUid, userId)
+                || Process.isSdkSandboxUid(callingUid)) {
+            return false;
+        }
+        return HideAppListUtils.shouldHideAppList(mContext, packageName);
     }
 
     /**

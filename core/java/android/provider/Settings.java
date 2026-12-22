@@ -14443,6 +14443,12 @@ public final class Settings {
         public static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
 
         /**
+         * Comma-separated list of packages hidden from queries by other non-system apps
+         * @hide
+         */
+        public static final String HIDE_APPLIST = "hide_applist";
+
+        /**
          * Surface of the Dynamic Bar expanded cards: 0 frosted, 1 shade colors, 2 solid black
          * @hide
          */
