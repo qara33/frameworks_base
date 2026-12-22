@@ -560,5 +560,6 @@ public class SecureSettingsValidators {
                 Secure.AX_DYNAMIC_BAR_ISLAND_SCALE, new InclusiveIntegerRangeValidator(-25, 30));
         VALIDATORS.put(Secure.AX_DYNAMIC_BAR_ISLAND_STYLE,
                 new InclusiveIntegerRangeValidator(0, 1));
+        VALIDATORS.put(Secure.HIDE_DEVELOPER_STATUS, ANY_STRING_VALIDATOR);
     }
 }
