@@ -14467,6 +14467,19 @@ public final class Settings {
         public static final String HIDE_APPLIST = "hide_applist";
 
         /**
+         * Whether ClipboardService automatically clears the system clipboard after a timeout
+         * (1 = enabled, 0 = disabled; does not touch keyboard clipboard history).
+         * @hide
+         */
+        public static final String CLIPBOARD_AUTO_CLEAR_ENABLED = "clipboard_auto_clear_enabled";
+
+        /**
+         * Timeout in milliseconds before ClipboardService auto-clears the system clipboard.
+         * @hide
+         */
+        public static final String CLIPBOARD_AUTO_CLEAR_TIMEOUT = "clipboard_auto_clear_timeout";
+
+        /**
          * Surface of the Dynamic Bar expanded cards: 0 frosted, 1 shade colors, 2 solid black
          * @hide
          */
