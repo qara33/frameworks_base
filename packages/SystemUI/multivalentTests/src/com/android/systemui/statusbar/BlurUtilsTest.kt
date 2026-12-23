@@ -26,6 +26,7 @@ import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.ui.transitions.BlurConfig
+import com.android.systemui.util.settings.SecureSettings
 import com.google.common.truth.Truth.assertThat
 import junit.framework.TestCase.assertEquals
 import org.junit.Before
@@ -47,6 +48,7 @@ class BlurUtilsTest : SysuiTestCase() {
 
     val blurConfig: BlurConfig = BlurConfig(minBlurRadiusPx = 1.0f, maxBlurRadiusPx = 100.0f)
     @Mock lateinit var dumpManager: DumpManager
+    @Mock lateinit var secureSettings: SecureSettings
     @Mock lateinit var crossWindowBlurListeners: CrossWindowBlurListeners
     @Mock lateinit var resources: Resources
     @Mock lateinit var syncRTTransactionApplier: SyncRtSurfaceTransactionApplier
@@ -128,7 +130,7 @@ class BlurUtilsTest : SysuiTestCase() {
     }
 
     inner class TestableBlurUtils :
-        BlurUtils(resources, blurConfig, crossWindowBlurListeners, dumpManager) {
+        BlurUtils(resources, blurConfig, crossWindowBlurListeners, dumpManager, secureSettings) {
         var blursEnabled = true
         override val transactionApplier: SyncRtSurfaceTransactionApplier
             get() = syncRTTransactionApplier
