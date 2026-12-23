@@ -6355,6 +6355,14 @@ public final class Settings {
         public static final String QS_TILE_SHAPE = "qs_tile_shape";
 
         /**
+         * Whether to show the force stop button in notification guts (1 = on, 0 = off)
+         * @hide
+         */
+        @Readable
+        public static final String NOTIFICATION_GUTS_KILL_APP_BUTTON =
+                "notification_guts_kill_app_button";
+
+        /**
          * Show app volume rows in volume panel
          * @hide
          */
