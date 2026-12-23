@@ -14480,6 +14480,13 @@ public final class Settings {
         public static final String SYSTEM_BLUR_RADIUS = "system_blur_radius";
 
         /**
+         * Require unlocking the device before toggling sensitive QS tiles (1 = on, 0 = off)
+         * @hide
+         */
+        @Readable
+        public static final String QS_REQUIRE_UNLOCK = "qs_require_unlock";
+
+        /**
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */

@@ -31,6 +31,7 @@ import static com.android.settingslib.RestrictedLockUtils.EnforcedAdmin;
 import android.annotation.CallSuper;
 import android.annotation.NonNull;
 import android.annotation.SuppressLint;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
@@ -38,6 +39,8 @@ import android.metrics.LogMaker;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.util.ArraySet;
 import android.util.Log;
@@ -72,6 +75,7 @@ import com.android.systemui.qs.logging.QSLogger;
 
 import java.io.PrintWriter;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -634,14 +638,32 @@ public abstract class QSTileImpl<TState extends State> implements QSTile, Lifecy
                         Intent intent = RestrictedLockUtils.getShowAdminSupportDetailsIntent(
                                 mEnforcedAdmin);
                         mActivityStarter.postStartActivityDismissingKeyguard(intent, 0);
+                    } else if (shouldRequireUnlockForTile()) {
+                        final Expandable expandable = (Expandable) msg.obj;
+                        final int seq = msg.arg1;
+                        mActivityStarter.postQSRunnableDismissingKeyguard(() ->
+                                mHandler.post(() -> {
+                                    mQSLogger.logHandleClick(mTileSpec, seq);
+                                    handleClick(expandable);
+                                }));
                     } else {
                         mQSLogger.logHandleClick(mTileSpec, msg.arg1);
                         handleClick((Expandable) msg.obj);
                     }
                 } else if (msg.what == SECONDARY_CLICK) {
                     name = "handleSecondaryClick";
-                    mQSLogger.logHandleSecondaryClick(mTileSpec, msg.arg1);
-                    handleSecondaryClick((Expandable) msg.obj);
+                    if (shouldRequireUnlockForTile()) {
+                        final Expandable expandable = (Expandable) msg.obj;
+                        final int seq = msg.arg1;
+                        mActivityStarter.postQSRunnableDismissingKeyguard(() ->
+                                mHandler.post(() -> {
+                                    mQSLogger.logHandleSecondaryClick(mTileSpec, seq);
+                                    handleSecondaryClick(expandable);
+                                }));
+                    } else {
+                        mQSLogger.logHandleSecondaryClick(mTileSpec, msg.arg1);
+                        handleSecondaryClick((Expandable) msg.obj);
+                    }
                 } else if (msg.what == LONG_CLICK) {
                     name = "handleLongClick";
                     mQSLogger.logHandleLongClick(mTileSpec, msg.arg1);
@@ -822,6 +844,31 @@ public abstract class QSTileImpl<TState extends State> implements QSTile, Lifecy
         @NonNull
         public String toString() {
             return String.format("AnimationIcon[resId=0x%08x]", mResId);
+        }
+    }
+
+    private static final Set<String> LOCKSCREEN_PROTECTED_TILES = Set.of(
+            "internet", "wifi", "cell", "bt", "airplane", "hotspot", "nfc",
+            "location", "mictoggle", "cameratoggle", "saver", "dnd",
+            "modes_dnd", "dns", "vpn", "dataswitch", "usb_tether", "profiles",
+            "blur");
+
+    private boolean shouldRequireUnlockForTile() {
+        if (mTileSpec == null || !LOCKSCREEN_PROTECTED_TILES.contains(mTileSpec)) {
+            return false;
+        }
+        try {
+            if (Settings.Secure.getIntForUser(
+                    mContext.getContentResolver(),
+                    Settings.Secure.QS_REQUIRE_UNLOCK,
+                    0,
+                    UserHandle.USER_CURRENT) == 0) {
+                return false;
+            }
+            KeyguardManager km = mContext.getSystemService(KeyguardManager.class);
+            return km != null && km.isKeyguardLocked();
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
