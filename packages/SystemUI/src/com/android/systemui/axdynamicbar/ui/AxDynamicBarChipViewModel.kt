@@ -101,6 +101,7 @@ constructor(
     val islandXOffsetDp: StateFlow<Int> = interactor.settings.islandXOffsetDp
     val islandGapDp: StateFlow<Int> = interactor.settings.islandGapDp
     val islandScale: StateFlow<Int> = interactor.settings.islandScale
+    val islandStyle: StateFlow<Int> = interactor.settings.islandStyle
 
     val cardStyle: StateFlow<Int> = interactor.settings.cardStyle
 

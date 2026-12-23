@@ -14498,6 +14498,14 @@ public final class Settings {
         public static final String AX_DYNAMIC_BAR_ISLAND_SCALE =
                 "ax_dynamic_bar_island_scale";
 
+        /**
+         * Dynamic Bar center island style (0 = capsule pill, 1 = lens ring)
+         * @hide
+         */
+        @Readable
+        public static final String AX_DYNAMIC_BAR_ISLAND_STYLE =
+                "ax_dynamic_bar_island_style";
+
     }
 
     /**

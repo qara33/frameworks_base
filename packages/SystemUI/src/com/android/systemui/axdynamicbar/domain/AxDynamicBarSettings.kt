@@ -39,6 +39,7 @@ class AxDynamicBarSettings @Inject constructor(
         const val KEY_ISLAND_X_OFFSET_DP = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_X_OFFSET_DP
         const val KEY_ISLAND_GAP_DP = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_GAP_DP
         const val KEY_ISLAND_SCALE = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_SCALE
+        const val KEY_ISLAND_STYLE = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_STYLE
         const val KEY_CARD_STYLE = Settings.Secure.AX_DYNAMIC_BAR_CARD_STYLE
         const val KEY_LYRICS = Settings.Secure.AX_DYNAMIC_BAR_LYRICS
         const val KEY_LYRICS_SOURCES = Settings.Secure.AX_DYNAMIC_BAR_LYRICS_SOURCES
@@ -89,6 +90,9 @@ class AxDynamicBarSettings @Inject constructor(
 
     private val _islandScale = MutableStateFlow(0)
     val islandScale: StateFlow<Int> = _islandScale.asStateFlow()
+
+    private val _islandStyle = MutableStateFlow(0)
+    val islandStyle: StateFlow<Int> = _islandStyle.asStateFlow()
 
     private val _cardStyle = MutableStateFlow(0)
     val cardStyle: StateFlow<Int> = _cardStyle.asStateFlow()
@@ -226,6 +230,12 @@ class AxDynamicBarSettings @Inject constructor(
             UserHandle.USER_ALL,
         )
         secureSettings.registerContentObserverForUserSync(
+            KEY_ISLAND_STYLE,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserSync(
             KEY_CARD_STYLE,
             false,
             settingsObserver,
@@ -295,6 +305,9 @@ class AxDynamicBarSettings @Inject constructor(
         _islandScale.value =
             secureSettings.getIntForUser(KEY_ISLAND_SCALE, 0, UserHandle.USER_CURRENT)
                 .coerceIn(-25, 30)
+        _islandStyle.value =
+            secureSettings.getIntForUser(KEY_ISLAND_STYLE, 0, UserHandle.USER_CURRENT)
+                .coerceIn(0, 1)
         _cardStyle.value =
             secureSettings.getIntForUser(KEY_CARD_STYLE, 0, UserHandle.USER_CURRENT)
         _shadeColorStyle.value =

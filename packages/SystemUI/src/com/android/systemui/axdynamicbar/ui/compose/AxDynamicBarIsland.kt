@@ -281,6 +281,106 @@ internal fun IslandPill(
     )
 }
 
+// Lens Ring style: crisp glowing ring around the camera cutout (PenguinOS inspired).
+@Composable
+internal fun IslandLensRing(
+    event: IslandEvent,
+    isAlert: Boolean,
+    hole: Rect,
+    progress: Float?,
+    morphScale: () -> Float,
+    morphAlpha: () -> Float,
+    onPositioned: (androidx.compose.ui.geometry.Rect) -> Unit,
+    onWidth: (Int) -> Unit,
+    overrideHeightDp: Int = 0,
+) {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val ringDiameter =
+        with(density) {
+            if (overrideHeightDp > 0) {
+                overrideHeightDp.dp.coerceIn(22.dp, IslandMaxHeight)
+            } else {
+                val base = minOf(hole.width(), hole.height()).toDp()
+                (base + 8.dp).coerceIn(26.dp, 42.dp)
+            }
+        }
+    val accent = toneFor(event).tint
+    val glassOn = GlassRim.rememberEnabled()
+    val pulseAlpha =
+        if (isAlert) {
+            val inf = rememberInfiniteTransition(label = "lens_alert")
+            inf.animateFloat(
+                initialValue = 0.55f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = keyframes {
+                        durationMillis = 1200
+                        0.55f at 0
+                        1f at 600
+                        0.55f at 1200
+                    }
+                ),
+                label = "lens_alert_alpha",
+            ).value
+        } else {
+            1f
+        }
+    val touchWidth = ringDiameter.coerceAtLeast(IslandCurveTouch)
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .onGloballyPositioned { onPositioned(it.boundsOnScreen(view)) }
+            .onSizeChanged { onWidth(it.width) }
+            .size(width = touchWidth, height = ringDiameter)
+            .graphicsLayer {
+                scaleX = morphScale()
+                scaleY = morphScale()
+                alpha = morphAlpha()
+            },
+    ) {
+        Canvas(Modifier.size(ringDiameter)) {
+            val strokePx = 2.5.dp.toPx()
+            val inset = strokePx / 2f + 0.5.dp.toPx()
+            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val topLeft = Offset(inset, inset)
+            if (glassOn) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.16f),
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+                    size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+                    style = Stroke(width = 0.75.dp.toPx()),
+                )
+            }
+            // Subtle background track
+            drawArc(
+                color = accent.copy(alpha = 0.24f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+            // Active / progress sweep
+            val sweep = if (progress != null) (progress.coerceIn(0f, 1f) * 360f) else 360f
+            drawArc(
+                color = accent.copy(alpha = pulseAlpha),
+                startAngle = -90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
 // Minimized island: two thin arcs hugging the camera.
 @Composable
 internal fun IslandCurves(hole: Rect, onWidth: (Int) -> Unit) {
