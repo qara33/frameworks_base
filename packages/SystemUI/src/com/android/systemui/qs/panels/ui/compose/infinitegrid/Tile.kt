@@ -20,7 +20,12 @@ package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
 import android.content.Context
 import android.content.res.Resources
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.Trace
+import android.os.UserHandle
+import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import androidx.annotation.VisibleForTesting
@@ -46,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,6 +63,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
@@ -67,6 +74,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.trace
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.compose.animation.Expandable
@@ -179,7 +187,8 @@ fun ContentScope.Tile(
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
-        val tileShape by TileDefaults.animateTileShapeAsState(uiState)
+        val shapeMode = rememberTileShapeMode()
+        val tileShape by TileDefaults.animateTileShapeAsState(uiState, shapeMode)
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
@@ -190,9 +199,9 @@ fun ContentScope.Tile(
             val marginBottom =
                 with(LocalDensity.current) { QuickSettingsShade.Dimensions.VerticalPadding.toPx() }
 
-            val animatedCornerRadius by animateDpAsState(TileDefaults.tileRadius(uiState))
+            val animatedCornerRadius by animateDpAsState(TileDefaults.tileRadius(uiState, shapeMode))
 
-            val inactiveCornerRadius = InactiveIconCornerRadius
+            val inactiveCornerRadius = tileShapeCornerRadius(shapeMode, InactiveIconCornerRadius)
             surfaceRevealModifier =
                 Modifier.verticalTactileSurfaceReveal(
                     deltaY = marginBottom,
@@ -327,7 +336,7 @@ fun ContentScope.Tile(
                                 },
                         )
                     } else {
-                        val iconShape by TileDefaults.animateIconShapeAsState(uiState)
+                        val iconShape by TileDefaults.animateIconShapeAsState(uiState, shapeMode)
                         val secondaryClick: (() -> Unit)? =
                             {
                                     hapticsViewModel.setTileInteractionState(
@@ -422,8 +431,9 @@ fun SmallStaticTile(
     onClick: () -> Unit = {},
 ) {
     val glassEnabled = GlassRim.rememberEnabled()
+    val shapeMode = rememberTileShapeMode()
     val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true, glassEnabled = glassEnabled)
-    val tileShape = TileDefaults.animateTileShapeAsState(uiState).value
+    val tileShape = TileDefaults.animateTileShapeAsState(uiState, shapeMode).value
 
     Box(
         modifier
@@ -453,8 +463,9 @@ fun LargeStaticTile(
     onClick: () -> Unit = {},
 ) {
     val glassEnabled = GlassRim.rememberEnabled()
+    val shapeMode = rememberTileShapeMode()
     val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false, glassEnabled = glassEnabled)
-    val tileShape = TileDefaults.animateTileShapeAsState(uiState).value
+    val tileShape = TileDefaults.animateTileShapeAsState(uiState, shapeMode).value
 
     Box(
         modifier
@@ -640,34 +651,50 @@ private object TileDefaults {
     }
 
     @Composable
-    fun iconRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
+    fun iconRadius(uiState: TileUiState, shapeMode: Int = 0): Dp {
+        val defaultRadius = when (uiState.visualState) {
             STATE_ACTIVE -> ActiveIconCornerRadius
             STATE_INACTIVE -> InactiveIconCornerRadius
             else -> InactiveIconCornerRadius
         }
-    }
-
-    @Composable
-    fun tileRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
-            STATE_ACTIVE -> ActiveTileCornerRadius
-            STATE_INACTIVE -> InactiveTileCornerRadius
-            else -> InactiveTileCornerRadius
+        return when (shapeMode) {
+            1 -> if (uiState.visualState == STATE_ACTIVE) 10.dp else 14.dp
+            2 -> 4.dp
+            3 -> 50.dp
+            else -> defaultRadius
         }
     }
 
     @Composable
-    fun animateIconShapeAsState(uiState: TileUiState): State<RoundedCornerShape> {
+    fun tileRadius(uiState: TileUiState, shapeMode: Int = 0): Dp {
+        val defaultRadius = when (uiState.visualState) {
+            STATE_ACTIVE -> ActiveTileCornerRadius
+            STATE_INACTIVE -> InactiveTileCornerRadius
+            else -> InactiveTileCornerRadius
+        }
+        return tileShapeCornerRadius(shapeMode, defaultRadius)
+    }
+
+    @Composable
+    fun animateIconShapeAsState(
+        uiState: TileUiState,
+        shapeMode: Int = 0,
+    ): State<RoundedCornerShape> {
         return animateShapeAsState(
-            targetValue = iconRadius(uiState),
+            targetValue = iconRadius(uiState, shapeMode),
             label = "QSTileIconCornerRadius",
         )
     }
 
     @Composable
-    fun animateTileShapeAsState(uiState: TileUiState): State<RoundedCornerShape> {
-        return animateShapeAsState(targetValue = tileRadius(uiState), label = "QSTileCornerRadius")
+    fun animateTileShapeAsState(
+        uiState: TileUiState,
+        shapeMode: Int = 0,
+    ): State<RoundedCornerShape> {
+        return animateShapeAsState(
+            targetValue = tileRadius(uiState, shapeMode),
+            label = "QSTileCornerRadius",
+        )
     }
 
     @Composable
@@ -685,6 +712,69 @@ private object TileDefaults {
         }
     }
 }
+
+/**
+ * Shared observer for [Settings.System.QS_TILE_SHAPE] (single process-wide listener).
+ * Modes: 0 = default, 1 = rounded square, 2 = square, 3 = circle.
+ */
+private object QsTileShapeState {
+    @Volatile private var initialized = false
+    val mode = mutableIntStateOf(0)
+
+    private fun read(context: Context): Int =
+        try {
+            Settings.System.getIntForUser(
+                context.contentResolver,
+                Settings.System.QS_TILE_SHAPE,
+                0,
+                UserHandle.USER_CURRENT,
+            )
+        } catch (_: Throwable) {
+            0
+        }
+
+    fun ensureInitialized(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val appCtx = context.applicationContext ?: context
+            mode.intValue = read(appCtx)
+            try {
+                val uri = Settings.System.getUriFor(Settings.System.QS_TILE_SHAPE)
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            mode.intValue = read(appCtx)
+                        }
+                    }
+                appCtx.contentResolver.registerContentObserver(
+                    uri,
+                    false,
+                    observer,
+                    UserHandle.USER_CURRENT,
+                )
+            } catch (_: Throwable) {
+                // Safe fallback in unit tests or restricted contexts.
+            }
+            initialized = true
+        }
+    }
+}
+
+@Composable
+internal fun rememberTileShapeMode(): Int {
+    val context = LocalContext.current
+    remember(context) { QsTileShapeState.ensureInitialized(context) }
+    return QsTileShapeState.mode.intValue
+}
+
+internal fun tileShapeCornerRadius(shapeMode: Int, defaultRadius: Dp): Dp =
+    when (shapeMode) {
+        1 -> 14.dp
+        2 -> 4.dp
+        3 -> 50.dp
+        else -> defaultRadius
+    }
 
 /**
  * A composable function that returns the [Resources]. It will be recomposed when [Configuration]
