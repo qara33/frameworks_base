@@ -128,4 +128,7 @@
     <!-- Per-app volume panel -->
     <string name="app_volume">App volume</string>
     <string name="app_volume_no_active_apps">No active audio playback</string>
+
+    <!-- Blur QS tile -->
+    <string name="quick_settings_blur_label">Blur</string>
 </resources>
