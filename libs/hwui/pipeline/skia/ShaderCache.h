@@ -185,6 +185,11 @@ private:
     bool mTryToStorePipelineCache GUARDED_BY(mMutex) = true;
 
     /**
+     * Set once the Vulkan pipeline cache outgrew maxValueSize: it is not fetched again.
+     */
+    bool mPipelineCacheTooBig GUARDED_BY(mMutex) = false;
+
+    /**
      * This flag is used by "ShaderCache::store" to distinguish between shader data and
      * Vulkan pipeline data.
      */
