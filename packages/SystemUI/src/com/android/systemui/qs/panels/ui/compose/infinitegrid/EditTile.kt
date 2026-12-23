@@ -175,6 +175,8 @@ import com.android.systemui.qs.panels.ui.compose.dragAndDropRemoveZone
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileList
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileSource
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberTileShapeMode
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileShapeCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileArrangementPadding
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ToggleTargetSize
@@ -865,13 +867,15 @@ fun LazyGridScope.EditTiles(
             is TileGridCell ->
                 if (listState.isMoving(cell.tile.tileSpec)) {
                     // If the tile is being moved, replace it with a visible spacer
+                    val spacerRadius =
+                        tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
                     SpacerGridCell(
                         Modifier.background(
                             color =
                                 MaterialTheme.colorScheme.secondary.copy(
                                     alpha = EditModeTileDefaults.PLACEHOLDER_ALPHA
                                 ),
-                            shape = RoundedCornerShape(InactiveTileCornerRadius),
+                            shape = RoundedCornerShape(spacerRadius),
                         )
                     )
                 } else {
@@ -1034,6 +1038,8 @@ private fun LazyGridItemScope.TileGridCell(
         val toggleSelectionLabel = stringResource(R.string.accessibility_qs_edit_toggle_selection)
         val placeTileLabel = stringResource(R.string.accessibility_qs_edit_place_tile_action)
         val containerAlpha by animateFloatAsState(if (tileState == TileState.GreyedOut) .4f else 1f)
+        val tileRadius =
+            tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
         Box(
             Modifier.fillMaxSize()
                 .clearAndSetSemantics {
@@ -1077,11 +1083,11 @@ private fun LazyGridItemScope.TileGridCell(
                 }
                 .borderOnFocus(
                     MaterialTheme.colorScheme.secondary,
-                    CornerSize(InactiveTileCornerRadius),
+                    CornerSize(tileRadius),
                 )
                 .thenIf(isSelectable) { draggableModifier }
                 .tileBackground(
-                    cornerRadius = InactiveTileCornerRadius,
+                    cornerRadius = tileRadius,
                     alpha = { containerAlpha },
                     color = { colors.background },
                 )
@@ -1174,14 +1180,16 @@ private fun AvailableTileGridCell(
                         selectionState.select(cell.tileSpec)
                     }
                 }
+            val availRadius =
+                tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
             Box(
                 Modifier.then(draggableModifier)
                     .fillMaxSize()
                     .borderOnFocus(
                         MaterialTheme.colorScheme.secondary,
-                        CornerSize(InactiveTileCornerRadius),
+                        CornerSize(availRadius),
                     )
-                    .tileBackground(cornerRadius = InactiveTileCornerRadius) { colors.background }
+                    .tileBackground(cornerRadius = availRadius) { colors.background }
                     .clickable(
                         enabled = !cell.isCurrent,
                         onClick = onClick,

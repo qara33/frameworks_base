@@ -6348,6 +6348,13 @@ public final class Settings {
         public static final String GAMESPACE_SUPPRESS_FULLSCREEN_INTENT =
                 "gamespace_suppress_fullscreen_intent";
 
+         * QS tile corner shape style (0 = default, 1 = rounded square, 2 = square, 3 = circle)
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_SHAPE = "qs_tile_shape";
+
+        /**
          * Show app volume rows in volume panel
          * @hide
          */
