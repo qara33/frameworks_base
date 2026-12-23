@@ -82,6 +82,8 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.GlassRim
+import com.android.systemui.common.ui.GlassRim.rimBorder
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
@@ -169,7 +171,8 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
+        val glassEnabled = GlassRim.rememberEnabled()
+        val colors = TileDefaults.getColorForState(uiState, iconOnly, glassEnabled)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -227,6 +230,11 @@ fun ContentScope.Tile(
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
+                        .rimBorder(
+                            shape = tileShape,
+                            isActive = uiState.visualState == STATE_ACTIVE && !isDualTarget,
+                            enabled = glassEnabled,
+                        )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             tileShape.topEnd,
@@ -413,12 +421,19 @@ fun SmallStaticTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true)
+    val glassEnabled = GlassRim.rememberEnabled()
+    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true, glassEnabled = glassEnabled)
+    val tileShape = TileDefaults.animateTileShapeAsState(uiState).value
 
     Box(
         modifier
-            .clip(TileDefaults.animateTileShapeAsState(uiState).value)
+            .clip(tileShape)
             .background(colors.background)
+            .rimBorder(
+                shape = tileShape,
+                isActive = uiState.visualState == STATE_ACTIVE,
+                enabled = glassEnabled,
+            )
             .size(TileHeight)
             .clickable(onClick = onClick)
     ) {
@@ -437,12 +452,19 @@ fun LargeStaticTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
-    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false)
+    val glassEnabled = GlassRim.rememberEnabled()
+    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false, glassEnabled = glassEnabled)
+    val tileShape = TileDefaults.animateTileShapeAsState(uiState).value
 
     Box(
         modifier
-            .clip(TileDefaults.animateTileShapeAsState(uiState).value)
+            .clip(tileShape)
             .background(colors.background)
+            .rimBorder(
+                shape = tileShape,
+                isActive = uiState.visualState == STATE_ACTIVE,
+                enabled = glassEnabled,
+            )
             .height(TileHeight)
             .clickable(onClick = onClick)
             .largeTilePadding()
@@ -538,36 +560,42 @@ private object TileDefaults {
     /** An active tile with dual target only show the active color on the icon */
     @Composable
     @ReadOnlyComposable
-    fun activeDualTargetTileColors(): TileColors =
-        TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+    fun activeDualTargetTileColors(glassEnabled: Boolean = true): TileColors {
+        val base = LocalAndroidColorScheme.current.surfaceEffect1
+        return TileColors(
+            background = if (glassEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base,
             iconBackground = MaterialTheme.colorScheme.primary,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onPrimary,
         )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun inactiveDualTargetTileColors(): TileColors =
-        TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+    fun inactiveDualTargetTileColors(glassEnabled: Boolean = true): TileColors {
+        val base = LocalAndroidColorScheme.current.surfaceEffect1
+        return TileColors(
+            background = if (glassEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base,
             iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
         )
+    }
 
     @Composable
     @ReadOnlyComposable
-    fun inactiveTileColors(): TileColors =
-        TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+    fun inactiveTileColors(glassEnabled: Boolean = true): TileColors {
+        val base = LocalAndroidColorScheme.current.surfaceEffect1
+        return TileColors(
+            background = if (glassEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base,
             iconBackground = Color.Transparent,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
         )
+    }
 
     @Composable
     @ReadOnlyComposable
@@ -585,11 +613,15 @@ private object TileDefaults {
 
     @Composable
     @ReadOnlyComposable
-    fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
+    fun getColorForState(
+        uiState: TileUiState,
+        iconOnly: Boolean,
+        glassEnabled: Boolean = true,
+    ): TileColors {
         return when (uiState.visualState) {
             STATE_ACTIVE -> {
                 if (uiState.handlesToggleClick && !iconOnly) {
-                    activeDualTargetTileColors()
+                    activeDualTargetTileColors(glassEnabled)
                 } else {
                     activeTileColors()
                 }
@@ -597,9 +629,9 @@ private object TileDefaults {
 
             STATE_INACTIVE -> {
                 if (uiState.handlesToggleClick && !iconOnly) {
-                    inactiveDualTargetTileColors()
+                    inactiveDualTargetTileColors(glassEnabled)
                 } else {
-                    inactiveTileColors()
+                    inactiveTileColors(glassEnabled)
                 }
             }
 

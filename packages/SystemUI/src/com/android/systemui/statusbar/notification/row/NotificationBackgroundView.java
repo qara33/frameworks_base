@@ -42,6 +42,7 @@ import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
 import com.android.systemui.common.shared.colors.SurfaceEffectColors;
+import com.android.systemui.common.ui.GlassRim;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.notification.shared.NotificationAddXOnHoverToDismiss;
 import com.android.systemui.util.Assert;
@@ -128,10 +129,22 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
 
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
-                if (mBackgroundBlurDrawable != null) {
-                    draw(canvas, mBackgroundBlurDrawable);
-                } else {
-                    draw(canvas, mBackground);
+                Drawable activeDrawable = mBackgroundBlurDrawable != null
+                        ? mBackgroundBlurDrawable : mBackground;
+                if (activeDrawable != null) {
+                    draw(canvas, activeDrawable);
+                    if (GlassRim.isEnabled(mContext)) {
+                        Rect rimBounds = activeDrawable.getBounds();
+                        GlassRim.drawRoundedRim(
+                                canvas,
+                                rimBounds.left,
+                                rimBounds.top,
+                                rimBounds.right,
+                                rimBounds.bottom,
+                                mCornerRadii,
+                                GlassRim.isDarkTheme(mContext),
+                                getResources().getDisplayMetrics().density);
+                    }
                 }
                 canvas.restore();
                 return;
@@ -152,6 +165,17 @@ public class NotificationBackgroundView extends View implements Dumpable,
             } else if (mBackground != null) {
                 mBackground.setBounds(backgroundBounds);
                 mBackground.draw(canvas);
+            }
+            if (backgroundBounds != null && GlassRim.isEnabled(mContext)) {
+                GlassRim.drawRoundedRim(
+                        canvas,
+                        backgroundBounds.left,
+                        backgroundBounds.top,
+                        backgroundBounds.right,
+                        backgroundBounds.bottom,
+                        mCornerRadii,
+                        GlassRim.isDarkTheme(mContext),
+                        getResources().getDisplayMetrics().density);
             }
 
             canvas.restore();
