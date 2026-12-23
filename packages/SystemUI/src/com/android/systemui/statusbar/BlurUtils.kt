@@ -179,6 +179,14 @@ constructor(
     fun applyBlur(viewRootImpl: ViewRootImpl?, radius: Int, opaque: Boolean, scale: Float = 1.0f) {
         val surfaceControl = viewRootImpl?.surfaceControl
         if (surfaceControl == null || !surfaceControl.isValid) {
+            if (
+                earlyWakeupEnabled &&
+                    lastAppliedBlur != 0 &&
+                    radius == 0 &&
+                    !persistentEarlyWakeupRequired
+            ) {
+                immediateEarlyWakeupEnd(APPLY_BLUR_TRACE_NAME)
+            }
             hasAppliedBlurState = false
             lastAppliedSurfaceControl = null
             lastAppliedSurfaceLayerId = -1
