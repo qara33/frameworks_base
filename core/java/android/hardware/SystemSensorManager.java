@@ -315,11 +315,29 @@ public class SystemSensorManager extends SensorManager {
                     Settings.Global.SENSOR_BLOCK, 0) != 1) {
                 return false;
             }
-            final int sensorType = sensor.getType();
-            if (sensorType != Sensor.TYPE_SIGNIFICANT_MOTION
-                    && sensorType != Sensor.TYPE_ACCELEROMETER
-                    && sensorType != Sensor.TYPE_LINEAR_ACCELERATION) {
-                return false;
+            switch (sensor.getType()) {
+                case Sensor.TYPE_SIGNIFICANT_MOTION:
+                case Sensor.TYPE_ACCELEROMETER:
+                case Sensor.TYPE_ACCELEROMETER_UNCALIBRATED:
+                case Sensor.TYPE_LINEAR_ACCELERATION:
+                case Sensor.TYPE_GRAVITY:
+                case Sensor.TYPE_GYROSCOPE:
+                case Sensor.TYPE_GYROSCOPE_UNCALIBRATED:
+                case Sensor.TYPE_MAGNETIC_FIELD:
+                case Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED:
+                case Sensor.TYPE_ROTATION_VECTOR:
+                case Sensor.TYPE_GAME_ROTATION_VECTOR:
+                case Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR:
+                case Sensor.TYPE_STEP_COUNTER:
+                case Sensor.TYPE_STEP_DETECTOR:
+                case Sensor.TYPE_MOTION_DETECT:
+                case Sensor.TYPE_STATIONARY_DETECT:
+                case Sensor.TYPE_PRESSURE:
+                case Sensor.TYPE_AMBIENT_TEMPERATURE:
+                case Sensor.TYPE_RELATIVE_HUMIDITY:
+                    break;
+                default:
+                    return false;
             }
             final String pkgName = mContext.getPackageName();
             if (isBlockedApp(pkgName)) {
