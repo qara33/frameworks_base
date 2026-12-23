@@ -12634,6 +12634,12 @@ public final class Settings {
                 "night_display_last_activated_time";
 
         /**
+         * Control Reality Display Engine mode (0 = off).
+         * @hide
+         */
+        public static final String DISPLAY_ENGINE_MODE = "display_engine_mode";
+
+        /**
          * Control whether display white balance is currently enabled.
          * @hide
          */
