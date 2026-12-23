@@ -288,5 +288,7 @@ public class SystemSettingsValidators {
                 System.ACCESSIBILITY_FORCE_INVERT_COLOR_OVERRIDE_PACKAGES_TO_DISABLE,
                 new PackageNameListValidator(","));
         VALIDATORS.put(System.QS_GLASS_RIM_ENABLED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.GAMESPACE_GAME_LIST, ANY_STRING_VALIDATOR);
+        VALIDATORS.put(System.GAMESPACE_SUPPRESS_FULLSCREEN_INTENT, BOOLEAN_VALIDATOR);
     }
 }

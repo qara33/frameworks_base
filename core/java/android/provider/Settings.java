@@ -6329,6 +6329,22 @@ public final class Settings {
         public static final String QS_GLASS_RIM_ENABLED = "qs_glass_rim_enabled";
 
         /**
+         * GameSpace: List of added games by user
+         * @hide
+         */
+        @Readable
+        public static final String GAMESPACE_GAME_LIST = "gamespace_game_list";
+
+        /**
+         * GameSpace: Whether fullscreen intent will be suppressed while in game session
+         * @hide
+         */
+        @Readable
+        public static final String GAMESPACE_SUPPRESS_FULLSCREEN_INTENT =
+                "gamespace_suppress_fullscreen_intent";
+
+
+        /**
          * Whether haptic feedback (Vibrate on tap) is enabled. The value is
          * boolean (1 or 0).
          *
@@ -14342,6 +14358,13 @@ public final class Settings {
         @FlaggedApi("com.android.server.notification.favorites_incoming_call_lights")
         public static final String LIGHT_ANIMATION_FAVORITE_CALLS_ENABLED =
                 "light_animation_favorite_calls_enabled";
+        /**
+         * Intermediate setting used by GameSpace to pass device_config game_overlay
+         * updates to GameManagerService.
+         * @hide
+         */
+        public static final String GAME_OVERLAY = "game_overlay";
+
     }
 
     /**
