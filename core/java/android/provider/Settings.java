@@ -14458,6 +14458,21 @@ public final class Settings {
         public static final String AX_DYNAMIC_BAR_CENTER_ISLAND = "ax_dynamic_bar_center_island";
 
         /**
+         * Dynamic Bar center island vertical offset in dp (-12..12, 0 = auto center)
+         * @hide
+         */
+        @Readable
+        public static final String AX_DYNAMIC_BAR_ISLAND_Y_OFFSET_DP =
+                "ax_dynamic_bar_island_y_offset_dp";
+
+        /**
+         * Custom maximum window/shade blur radius in px (0 = device default)
+         * @hide
+         */
+        @Readable
+        public static final String SYSTEM_BLUR_RADIUS = "system_blur_radius";
+
+        /**
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */

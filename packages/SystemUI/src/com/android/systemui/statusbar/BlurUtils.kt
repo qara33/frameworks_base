@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.SystemProperties
 import android.os.Trace
 import android.os.Trace.TRACE_TAG_APP
+import android.os.UserHandle
 import android.util.IndentingPrintWriter
 import android.util.Log
 import android.util.MathUtils
@@ -41,8 +42,14 @@ import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.ui.transitions.BlurConfig
 import com.android.systemui.res.R
+import com.android.systemui.util.settings.SecureSettings
+import com.android.systemui.util.settings.SettingsProxyExt.observerFlow
 import java.io.PrintWriter
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 @SysUISingleton
 open class BlurUtils
@@ -52,14 +59,41 @@ constructor(
     blurConfig: BlurConfig,
     private val crossWindowBlurListeners: CrossWindowBlurListeners,
     dumpManager: DumpManager,
+    private val secureSettings: SecureSettings,
 ) : Dumpable {
     val minBlurRadius = resources.getDimensionPixelSize(R.dimen.min_window_blur_radius).toFloat()
-    val maxBlurRadius =
+    private val defaultMaxBlurRadius =
         if (Flags.notificationShadeBlur()) {
             blurConfig.maxBlurRadiusPx
         } else {
             resources.getDimensionPixelSize(R.dimen.max_window_blur_radius).toFloat()
         }
+    @Volatile
+    private var cachedCustomBlurRadius: Float = Float.NaN
+
+    val maxBlurRadius: Float
+        get() {
+            var custom = cachedCustomBlurRadius
+            if (custom.isNaN()) {
+                custom = readCustomBlurRadius()
+                cachedCustomBlurRadius = custom
+            }
+            return if (custom > 0f) custom else defaultMaxBlurRadius
+        }
+
+    val maxBlurRadiusFlow: Flow<Float> =
+        secureSettings
+            .observerFlow("system_blur_radius")
+            .onStart { emit(Unit) }
+            .map {
+                val custom = readCustomBlurRadius()
+                cachedCustomBlurRadius = custom
+                if (custom > 0f) custom else defaultMaxBlurRadius
+            }
+            .distinctUntilChanged()
+
+    private fun readCustomBlurRadius(): Float =
+        secureSettings.getFloatForUser("system_blur_radius", 0f, UserHandle.USER_CURRENT)
 
     private var lastAppliedBlur = 0
     private var lastAppliedOpaque = false
