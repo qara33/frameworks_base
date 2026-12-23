@@ -312,20 +312,35 @@ fun AxDynamicBarChip(
                         } else {
                             val islandHeightDp by viewModel.islandHeightDp.collectAsStateWithLifecycle()
                             val islandGapDp by viewModel.islandGapDp.collectAsStateWithLifecycle()
+                            val islandStyle by viewModel.islandStyle.collectAsStateWithLifecycle()
                             val downloadCount = chipState.allEvents.count { it.isDownloadProgress() }
-                            IslandPill(
-                                event = event,
-                                isAlert = isAlert,
-                                hole = island,
-                                progress = progress,
-                                morphScale = { morphScale.value },
-                                morphAlpha = { morphAlpha },
-                                onPositioned = viewModel::updateChipBounds,
-                                onWidth = { viewModel.reportIslandWidth(widthKey, it) },
-                                overrideHeightDp = islandHeightDp,
-                                downloadCount = downloadCount,
-                                overrideGapDp = islandGapDp,
-                            )
+                            if (islandStyle == 1) {
+                                IslandLensRing(
+                                    event = event,
+                                    isAlert = isAlert,
+                                    hole = island,
+                                    progress = progress,
+                                    morphScale = { morphScale.value },
+                                    morphAlpha = { morphAlpha },
+                                    onPositioned = viewModel::updateChipBounds,
+                                    onWidth = { viewModel.reportIslandWidth(widthKey, it) },
+                                    overrideHeightDp = islandHeightDp,
+                                )
+                            } else {
+                                IslandPill(
+                                    event = event,
+                                    isAlert = isAlert,
+                                    hole = island,
+                                    progress = progress,
+                                    morphScale = { morphScale.value },
+                                    morphAlpha = { morphAlpha },
+                                    onPositioned = viewModel::updateChipBounds,
+                                    onWidth = { viewModel.reportIslandWidth(widthKey, it) },
+                                    overrideHeightDp = islandHeightDp,
+                                    downloadCount = downloadCount,
+                                    overrideGapDp = islandGapDp,
+                                )
+                            }
                         }
                     }
                 } else Box(
