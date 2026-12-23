@@ -384,10 +384,14 @@ constructor(
     private val keyguardStateCallback =
         object : KeyguardStateController.Callback {
             override fun onKeyguardFadingAwayChanged() {
-                if (
-                    !keyguardStateController.isKeyguardFadingAway ||
-                        biometricUnlockController.mode != MODE_WAKE_AND_DISMISS
-                ) {
+                if (!keyguardStateController.isKeyguardFadingAway) {
+                    wakeAndUnlockBlurRadius = 0f
+                    blursDisabledForUnlock = false
+                    scheduleUpdate()
+                    return
+                }
+
+                if (biometricUnlockController.mode != MODE_WAKE_AND_DISMISS) {
                     return
                 }
 
