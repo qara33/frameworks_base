@@ -31,7 +31,9 @@ import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledAfter;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
@@ -159,6 +161,11 @@ public class SystemSensorManager extends SensorManager {
     private static final Object sBlockedAppsLock = new Object();
     private static String sBlockedPackageList;
     private static Set<String> sBlockedApps = Collections.emptySet();
+    private static volatile boolean sSensorBlockEnabled;
+    private static boolean sBlockObserverRegistered;
+    private static boolean sBlockObserverRegistering;
+    private static ContentObserver sSensorBlockObserver;
+    private static volatile Context sBlockObserverContext;
 
     static {
         if (suspendSensorEventDeliveryOnFrozenPid()) {
@@ -282,13 +289,20 @@ public class SystemSensorManager extends SensorManager {
         return mFullDynamicSensorsList;
     }
 
-    private Set<String> getBlockedApps() {
-        String list = Settings.Global.getString(mContext.getContentResolver(),
+    private static void refreshSensorBlockSettings(Context context) {
+        if (context == null) {
+            return;
+        }
+        final ContentResolver resolver = context.getContentResolver();
+        final boolean enabled = Settings.Global.getInt(resolver,
+                Settings.Global.SENSOR_BLOCK, 0) == 1;
+        String list = Settings.Global.getString(resolver,
                 Settings.Global.SENSOR_BLOCKED_APP);
         if (list == null) {
             list = "";
         }
         synchronized (sBlockedAppsLock) {
+            sSensorBlockEnabled = enabled;
             if (!list.equals(sBlockedPackageList)) {
                 final Set<String> apps = new ArraySet<>();
                 for (String app : TextUtils.split(list, "\\|")) {
@@ -298,32 +312,101 @@ public class SystemSensorManager extends SensorManager {
                 sBlockedApps = apps;
                 sBlockedPackageList = list;
             }
-            return sBlockedApps;
+        }
+    }
+
+    private static void ensureSensorBlockObserver(Context context) {
+        final Context appContext;
+        synchronized (sBlockedAppsLock) {
+            if (sBlockObserverRegistered || sBlockObserverRegistering) {
+                return;
+            }
+            sBlockObserverRegistering = true;
+            appContext = context.getApplicationContext() != null
+                    ? context.getApplicationContext() : context;
+            if (sSensorBlockObserver == null) {
+                final Looper mainLooper = Looper.getMainLooper();
+                final Handler handler = mainLooper != null ? new Handler(mainLooper) : null;
+                sSensorBlockObserver = new ContentObserver(handler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        refreshSensorBlockSettings(sBlockObserverContext);
+                    }
+                };
+            }
+            sBlockObserverContext = appContext;
+        }
+        // Register and perform initial Settings reads outside sBlockedAppsLock to avoid
+        // lock-order inversions with binder/ContentObserver callbacks, and only mark
+        // registered once both observers succeed so early-boot failures can retry.
+        try {
+            final ContentResolver resolver = appContext.getContentResolver();
+            resolver.registerContentObserver(
+                    Settings.Global.getUriFor(Settings.Global.SENSOR_BLOCK), false,
+                    sSensorBlockObserver);
+            resolver.registerContentObserver(
+                    Settings.Global.getUriFor(Settings.Global.SENSOR_BLOCKED_APP), false,
+                    sSensorBlockObserver);
+            refreshSensorBlockSettings(appContext);
+            synchronized (sBlockedAppsLock) {
+                sBlockObserverRegistered = true;
+            }
+        } finally {
+            synchronized (sBlockedAppsLock) {
+                sBlockObserverRegistering = false;
+            }
         }
     }
 
     private boolean isBlockedApp(String packageName) {
-        return getBlockedApps().contains(packageName);
+        synchronized (sBlockedAppsLock) {
+            return sBlockedApps.contains(packageName);
+        }
     }
 
     private boolean isSensorBlocked(Sensor sensor) {
-        if (mContext == null || sensor == null) {
+        if (mContext == null || sensor == null
+                || !android.os.Process.isApplicationUid(android.os.Process.myUid())) {
             return false;
         }
-        if (Settings.Global.getInt(mContext.getContentResolver(),
-                Settings.Global.SENSOR_BLOCK, 0) != 1) {
-            return false;
+        switch (sensor.getType()) {
+            case Sensor.TYPE_SIGNIFICANT_MOTION:
+            case Sensor.TYPE_ACCELEROMETER:
+            case Sensor.TYPE_ACCELEROMETER_UNCALIBRATED:
+            case Sensor.TYPE_LINEAR_ACCELERATION:
+            case Sensor.TYPE_GRAVITY:
+            case Sensor.TYPE_GYROSCOPE:
+            case Sensor.TYPE_GYROSCOPE_UNCALIBRATED:
+            case Sensor.TYPE_MAGNETIC_FIELD:
+            case Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED:
+            case Sensor.TYPE_ROTATION_VECTOR:
+            case Sensor.TYPE_GAME_ROTATION_VECTOR:
+            case Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR:
+            case Sensor.TYPE_STEP_COUNTER:
+            case Sensor.TYPE_STEP_DETECTOR:
+            case Sensor.TYPE_MOTION_DETECT:
+            case Sensor.TYPE_STATIONARY_DETECT:
+            case Sensor.TYPE_PRESSURE:
+            case Sensor.TYPE_AMBIENT_TEMPERATURE:
+            case Sensor.TYPE_RELATIVE_HUMIDITY:
+                break;
+            default:
+                return false;
         }
-        final int sensorType = sensor.getType();
-        if (sensorType != Sensor.TYPE_SIGNIFICANT_MOTION
-                && sensorType != Sensor.TYPE_ACCELEROMETER
-                && sensorType != Sensor.TYPE_LINEAR_ACCELERATION) {
-            return false;
-        }
-        final String pkgName = mContext.getPackageName();
-        if (isBlockedApp(pkgName)) {
-            Log.w(TAG, "Preventing " + pkgName + " from using " + sensor.getStringType());
-            return true;
+        try {
+            // Both settings are observed process-wide; avoid two Settings.Global binder
+            // queries on every sensor registration and event queue creation.
+            ensureSensorBlockObserver(mContext);
+            if (!sSensorBlockEnabled) {
+                return false;
+            }
+            final String pkgName = mContext.getPackageName();
+            if (isBlockedApp(pkgName)) {
+                Log.w(TAG, "Preventing " + pkgName + " from using " + sensor.getStringType());
+                return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Never crash an app during early initialization or restricted sandbox contexts.
         }
         return false;
     }

@@ -2679,7 +2679,8 @@ public class ComputerEngine implements Computer {
                 || Process.isSdkSandboxUid(callingUid)) {
             return false;
         }
-        return HideAppListUtils.shouldHideAppList(mContext, packageName);
+        return HideAppListUtils.shouldHideAppListForUser(
+                mContext.getContentResolver(), packageName, userId);
     }
 
     /**

@@ -4584,10 +4584,6 @@ public final class Settings {
         @UnsupportedAppUsage
         public static String getStringForUser(ContentResolver resolver, String name,
                 @CanBeCURRENT @UserIdInt int userId) {
-            if (HideDeveloperStatusUtils.shouldHideDevStatus(
-                    resolver, resolver.getPackageName(), name)) {
-                return "0" /* Disabled */;
-            }
             if (MOVED_TO_SECURE.contains(name)) {
                 Log.w(TAG, "Setting " + name + " has moved from android.provider.Settings.System"
                         + " to android.provider.Settings.Secure, returning read-only value.");
@@ -6357,18 +6353,21 @@ public final class Settings {
          * Whether to play a shutter sound when taking a screenshot (1 = on, 0 = muted)
          * @hide
          */
+        @Readable
         public static final String SCREENSHOT_SHUTTER_SOUND = "screenshot_shutter_sound";
 
         /**
          * Pause media when music volume hits 0 and resume when raised within timeout
          * @hide
          */
+        @Readable
         public static final String ADAPTIVE_PLAYBACK_ENABLED = "adaptive_playback_enabled";
 
         /**
          * Timeout in seconds for Adaptive Playback auto-resume
          * @hide
          */
+        @Readable
         public static final String ADAPTIVE_PLAYBACK_TIMEOUT = "adaptive_playback_timeout";
 
         /**
@@ -7650,10 +7649,6 @@ public final class Settings {
         @UnsupportedAppUsage
         public static String getStringForUser(ContentResolver resolver, String name,
                 @CanBeCURRENT @UserIdInt int userId) {
-            if (HideDeveloperStatusUtils.shouldHideDevStatus(
-                    resolver, resolver.getPackageName(), name)) {
-                return "0" /* Disabled */;
-            }
             if (MOVED_TO_GLOBAL.contains(name)) {
                 Log.w(TAG, "Setting " + name + " has moved from android.provider.Settings.Secure"
                         + " to android.provider.Settings.Global.");
@@ -14458,6 +14453,7 @@ public final class Settings {
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */
+        @Readable
         public static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
 
         /**
@@ -14471,12 +14467,14 @@ public final class Settings {
          * (1 = enabled, 0 = disabled; does not touch keyboard clipboard history).
          * @hide
          */
+        @Readable
         public static final String CLIPBOARD_AUTO_CLEAR_ENABLED = "clipboard_auto_clear_enabled";
 
         /**
          * Timeout in milliseconds before ClipboardService auto-clears the system clipboard.
          * @hide
          */
+        @Readable
         public static final String CLIPBOARD_AUTO_CLEAR_TIMEOUT = "clipboard_auto_clear_timeout";
 
         /**
@@ -19968,7 +19966,7 @@ public final class Settings {
         public static String getStringForUser(ContentResolver resolver, String name,
                 int userHandle) {
             if (HideDeveloperStatusUtils.shouldHideDevStatus(
-                    resolver, resolver.getPackageName(), name)) {
+                    resolver, resolver.getPackageName(), name, userHandle)) {
                 return "0" /* Disabled */;
             }
             if (MOVED_TO_SECURE.contains(name)) {
