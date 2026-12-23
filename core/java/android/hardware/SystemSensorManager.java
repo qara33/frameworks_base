@@ -310,20 +310,24 @@ public class SystemSensorManager extends SensorManager {
         if (mContext == null || sensor == null) {
             return false;
         }
-        if (Settings.Global.getInt(mContext.getContentResolver(),
-                Settings.Global.SENSOR_BLOCK, 0) != 1) {
-            return false;
-        }
-        final int sensorType = sensor.getType();
-        if (sensorType != Sensor.TYPE_SIGNIFICANT_MOTION
-                && sensorType != Sensor.TYPE_ACCELEROMETER
-                && sensorType != Sensor.TYPE_LINEAR_ACCELERATION) {
-            return false;
-        }
-        final String pkgName = mContext.getPackageName();
-        if (isBlockedApp(pkgName)) {
-            Log.w(TAG, "Preventing " + pkgName + " from using " + sensor.getStringType());
-            return true;
+        try {
+            if (Settings.Global.getInt(mContext.getContentResolver(),
+                    Settings.Global.SENSOR_BLOCK, 0) != 1) {
+                return false;
+            }
+            final int sensorType = sensor.getType();
+            if (sensorType != Sensor.TYPE_SIGNIFICANT_MOTION
+                    && sensorType != Sensor.TYPE_ACCELEROMETER
+                    && sensorType != Sensor.TYPE_LINEAR_ACCELERATION) {
+                return false;
+            }
+            final String pkgName = mContext.getPackageName();
+            if (isBlockedApp(pkgName)) {
+                Log.w(TAG, "Preventing " + pkgName + " from using " + sensor.getStringType());
+                return true;
+            }
+        } catch (RuntimeException ignored) {
+            // Never crash an app during early initialization or restricted sandbox contexts.
         }
         return false;
     }

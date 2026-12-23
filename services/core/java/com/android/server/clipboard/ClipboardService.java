@@ -621,12 +621,13 @@ public class ClipboardService extends SystemService {
             }
         }
 
-        private boolean isAutoClearEnabled() {
-            return Settings.Secure.getInt(
+        private boolean isAutoClearEnabled(@UserIdInt int userId) {
+            return Settings.Secure.getIntForUser(
                     getContext().getContentResolver(),
                     Settings.Secure.CLIPBOARD_AUTO_CLEAR_ENABLED,
                     DeviceConfig.getBoolean(DeviceConfig.NAMESPACE_CLIPBOARD,
-                            PROPERTY_AUTO_CLEAR_ENABLED, true) ? 1 : 0) == 1;
+                            PROPERTY_AUTO_CLEAR_ENABLED, true) ? 1 : 0,
+                    userId) == 1;
         }
 
         private void scheduleAutoClear(
@@ -636,7 +637,7 @@ public class ClipboardService extends SystemService {
                 Pair<Integer, Integer> userIdDeviceId = new Pair<>(userId, intendingDeviceId);
                 mClipboardClearHandler.removeEqualMessages(ClipboardClearHandler.MSG_CLEAR,
                         userIdDeviceId);
-                if (isAutoClearEnabled()) {
+                if (isAutoClearEnabled(userId)) {
                     Message clearMessage =
                             Message.obtain(
                                     mClipboardClearHandler,
@@ -645,20 +646,21 @@ public class ClipboardService extends SystemService {
                                     intendingUid,
                                     userIdDeviceId);
                     mClipboardClearHandler.sendMessageDelayed(clearMessage,
-                            getTimeoutForAutoClear());
+                            getTimeoutForAutoClear(userId));
                 }
             } finally {
                 Binder.restoreCallingIdentity(oldIdentity);
             }
         }
 
-        private long getTimeoutForAutoClear() {
-            return Math.max(10_000L, Settings.Secure.getLong(
+        private long getTimeoutForAutoClear(@UserIdInt int userId) {
+            return Math.max(10_000L, Settings.Secure.getLongForUser(
                     getContext().getContentResolver(),
                     Settings.Secure.CLIPBOARD_AUTO_CLEAR_TIMEOUT,
                     DeviceConfig.getLong(DeviceConfig.NAMESPACE_CLIPBOARD,
                             PROPERTY_AUTO_CLEAR_TIMEOUT,
-                            DEFAULT_CLIPBOARD_TIMEOUT_MILLIS)));
+                            DEFAULT_CLIPBOARD_TIMEOUT_MILLIS),
+                    userId));
         }
 
         @Override

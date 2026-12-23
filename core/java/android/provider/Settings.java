@@ -6357,18 +6357,21 @@ public final class Settings {
          * Whether to play a shutter sound when taking a screenshot (1 = on, 0 = muted)
          * @hide
          */
+        @Readable
         public static final String SCREENSHOT_SHUTTER_SOUND = "screenshot_shutter_sound";
 
         /**
          * Pause media when music volume hits 0 and resume when raised within timeout
          * @hide
          */
+        @Readable
         public static final String ADAPTIVE_PLAYBACK_ENABLED = "adaptive_playback_enabled";
 
         /**
          * Timeout in seconds for Adaptive Playback auto-resume
          * @hide
          */
+        @Readable
         public static final String ADAPTIVE_PLAYBACK_TIMEOUT = "adaptive_playback_timeout";
 
         /**
@@ -14458,12 +14461,14 @@ public final class Settings {
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */
+        @Readable
         public static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
 
         /**
          * Comma-separated list of packages hidden from queries by other non-system apps
          * @hide
          */
+        @Readable
         public static final String HIDE_APPLIST = "hide_applist";
 
         /**
@@ -14471,12 +14476,14 @@ public final class Settings {
          * (1 = enabled, 0 = disabled; does not touch keyboard clipboard history).
          * @hide
          */
+        @Readable
         public static final String CLIPBOARD_AUTO_CLEAR_ENABLED = "clipboard_auto_clear_enabled";
 
         /**
          * Timeout in milliseconds before ClipboardService auto-clears the system clipboard.
          * @hide
          */
+        @Readable
         public static final String CLIPBOARD_AUTO_CLEAR_TIMEOUT = "clipboard_auto_clear_timeout";
 
         /**

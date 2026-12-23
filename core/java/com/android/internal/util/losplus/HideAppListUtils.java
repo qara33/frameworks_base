@@ -61,7 +61,7 @@ public class HideAppListUtils {
         final String apps;
         try {
             apps = Settings.Secure.getString(cr, Settings.Secure.HIDE_APPLIST);
-        } catch (IllegalStateException e) {
+        } catch (RuntimeException e) {
             return new HashSet<>();
         }
         if (apps != null && !apps.isEmpty() && !apps.equals(",")) {

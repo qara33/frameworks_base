@@ -65,7 +65,12 @@ public class HideDeveloperStatusUtils {
         if (cr == null) {
             return new HashSet<>();
         }
-        String apps = Settings.Secure.getString(cr, Settings.Secure.HIDE_DEVELOPER_STATUS);
+        final String apps;
+        try {
+            apps = Settings.Secure.getString(cr, Settings.Secure.HIDE_DEVELOPER_STATUS);
+        } catch (RuntimeException e) {
+            return new HashSet<>();
+        }
         if (apps != null && !apps.isEmpty() && !apps.equals(",")) {
             Set<String> result = new HashSet<>();
             for (String pkg : apps.split(",")) {
