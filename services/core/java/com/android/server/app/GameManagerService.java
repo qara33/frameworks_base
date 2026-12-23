@@ -47,6 +47,7 @@ import android.app.IGameStateListener;
 import android.app.StatsManager;
 import android.app.UidObserver;
 import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -59,6 +60,7 @@ import android.content.res.CompatibilityInfo.CompatScale;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
+import android.database.ContentObserver;
 import android.hardware.power.Mode;
 import android.net.Uri;
 import android.os.Binder;
@@ -80,6 +82,7 @@ import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.DeviceConfig;
 import android.provider.DeviceConfig.Properties;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.AtomicFile;
@@ -1593,6 +1596,9 @@ public final class GameManagerService extends IGameManagerService.Stub {
         mGameDefaultFrameRateValue = (float) mSysProps.getInt(
                 PROPERTY_RO_SURFACEFLINGER_GAME_DEFAULT_FRAME_RATE, 60);
         Slog.v(TAG, "Game Default Frame Rate : " + mGameDefaultFrameRateValue);
+
+        // Observe Settings.Secure.GAME_OVERLAY after boot completed.
+        new SettingsObserver(mHandler);
     }
 
     private void sendUserMessage(int userId, int what, String eventForLog, int delayMillis) {
@@ -2356,6 +2362,35 @@ public final class GameManagerService extends IGameManagerService.Stub {
                     }
                 }
             }
+        }
+    }
+
+    private class SettingsObserver extends ContentObserver {
+
+        private final ContentResolver mContentResolver;
+
+        SettingsObserver(Handler handler) {
+            super(handler);
+            mContentResolver = mContext.getContentResolver();
+            mContentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.GAME_OVERLAY),
+                    false,
+                    this,
+                    UserHandle.USER_ALL);
+        }
+
+        @Override
+        public void onChange(boolean selfChange, Uri uri, int userId) {
+            String newValue = Settings.Secure.getStringForUser(
+                    mContentResolver, Settings.Secure.GAME_OVERLAY, userId);
+            if (newValue == null || newValue.isEmpty()) return;
+            String[] parsedValues = newValue.split(";;", 2);
+            if (parsedValues.length < 2) return;
+            String packageName = parsedValues[0];
+            String configValue = parsedValues[1];
+            if (TextUtils.isEmpty(packageName) || TextUtils.isEmpty(configValue)) return;
+            DeviceConfig.setProperty(
+                    DeviceConfig.NAMESPACE_GAME_OVERLAY, packageName, configValue, false);
         }
     }
 }
