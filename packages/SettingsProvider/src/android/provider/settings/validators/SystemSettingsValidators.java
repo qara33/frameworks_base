@@ -287,6 +287,7 @@ public class SystemSettingsValidators {
         VALIDATORS.put(
                 System.ACCESSIBILITY_FORCE_INVERT_COLOR_OVERRIDE_PACKAGES_TO_DISABLE,
                 new PackageNameListValidator(","));
+        VALIDATORS.put(System.QS_GLASS_RIM_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.ENABLE_ROTATION_BUTTON, BOOLEAN_VALIDATOR);
         VALIDATORS.put("disable_flash_sms", BOOLEAN_VALIDATOR);
         VALIDATORS.put("shake_gestures_enabled", BOOLEAN_VALIDATOR);

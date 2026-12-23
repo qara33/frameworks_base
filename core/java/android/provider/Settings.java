@@ -6321,6 +6321,14 @@ public final class Settings {
         public static final String SOUND_EFFECTS_ENABLED = "sound_effects_enabled";
 
         /**
+         * Whether to apply translucent glass fills and specular rim borders across SystemUI
+         * (1 = enabled, 0 = stock solid surfaces)
+         * @hide
+         */
+        @Readable
+        public static final String QS_GLASS_RIM_ENABLED = "qs_glass_rim_enabled";
+
+        /**
          * Whether haptic feedback (Vibrate on tap) is enabled. The value is
          * boolean (1 or 0).
          *

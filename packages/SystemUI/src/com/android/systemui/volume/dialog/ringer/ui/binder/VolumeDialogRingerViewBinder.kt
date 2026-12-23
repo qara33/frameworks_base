@@ -39,6 +39,7 @@ import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.R as internalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.common.ui.GlassRim
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.ringer.ui.util.VolumeDialogRingerDrawerTransitionListener
@@ -125,6 +126,11 @@ constructor(
             view.context.resources.getDimensionPixelSize(
                 R.dimen.volume_dialog_background_corner_radius
             )
+        volumeDialogBackgroundView.foreground =
+            GlassRim.RimDrawable(view.context) {
+                (volumeDialogBackgroundView.background as? GradientDrawable)?.cornerRadius
+                    ?: volumeDialogBgFullRadius.toFloat()
+            }
         val bottomDefaultRadius = volumeDialogBgFullRadius.toFloat()
         val bottomCornerRadii =
             floatArrayOf(

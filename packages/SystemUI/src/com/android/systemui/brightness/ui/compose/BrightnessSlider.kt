@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -110,6 +111,8 @@ import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.GlassRim
+import com.android.systemui.common.ui.GlassRim.rimBorder
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
@@ -326,6 +329,10 @@ fun BrightnessSlider(
                                 BrightnessSliderMotionTestKeys.InactiveIconAlpha
                         }
                         .height(dimensions.trackHeight)
+                        .rimBorder(
+                            shape = RoundedCornerShape(SliderTrackRoundedCorner),
+                            isActive = false,
+                        )
                         .drawWithContent {
                             drawContent()
 
@@ -418,11 +425,13 @@ private fun drawAutoBrightnessButton(
     onIconClick: suspend () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val glassEnabled = GlassRim.rememberEnabled()
     val backgroundColor by animateColorAsState(
         targetValue = if (autoMode) {
             MaterialTheme.colorScheme.primary
         } else {
-            LocalAndroidColorScheme.current.surfaceEffect1
+            val base = LocalAndroidColorScheme.current.surfaceEffect1
+            if (glassEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base
         }
     )
     val iconTint by animateColorAsState(
@@ -444,6 +453,11 @@ private fun drawAutoBrightnessButton(
             .size(52.dp)
             .clip(CircleShape)
             .background(backgroundColor)
+            .rimBorder(
+                shape = CircleShape,
+                isActive = autoMode,
+                enabled = glassEnabled,
+            )
     ) {
         Icon(
             painter = painterResource(painterRes),
