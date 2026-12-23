@@ -203,6 +203,11 @@ void ShaderCache::store(const SkData& key, const SkData& data, const SkString& /
     size_t keySize = key.size();
     if (keySize == 0 || valueSize == 0 || valueSize >= maxValueSize) {
         ALOGW("ShaderCache::store: sizes %d %d not allowed", (int)keySize, (int)valueSize);
+        if (mInStoreVkPipelineInProgress) {
+            // The pipeline cache can never be kept: stop copying it out after every frame.
+            mPipelineCacheTooBig = true;
+            mTryToStorePipelineCache = false;
+        }
         return;
     }
 
@@ -224,7 +229,7 @@ void ShaderCache::store(const SkData& key, const SkData& data, const SkString& /
         // If there are new shaders compiled, we probably have new pipeline state too.
         // Store pipeline cache on the next flush.
         mNewPipelineCacheSize = -1;
-        mTryToStorePipelineCache = true;
+        mTryToStorePipelineCache = !mPipelineCacheTooBig;
     }
     set(key.data(), keySize, value, valueSize);
 
