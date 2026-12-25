@@ -569,5 +569,7 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.DISPLAY_ENGINE_MODE, new InclusiveIntegerRangeValidator(0, 6));
         VALIDATORS.put(Secure.GAME_OVERLAY, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.QS_REQUIRE_UNLOCK, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(Secure.AX_BLUR_ENABLED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(Secure.SYSTEM_BLUR_RADIUS_PCT, ANY_STRING_VALIDATOR);
     }
 }

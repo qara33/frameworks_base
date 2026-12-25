@@ -38,6 +38,8 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.axion.blur.AxBlurColors;
+import com.android.axion.blur.BlurEngine;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
@@ -82,6 +84,8 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private final int convexR = 9;
     private final int concaveR = 22;
     private BackgroundBlurDrawable mBackgroundBlurDrawable;
+    private BlurEngine mAxBlurEngine;
+    private final Rect mAxBlurBounds = new Rect();
     @VisibleForTesting
     protected View.OnAttachStateChangeListener mOnAttachStateChangeListener;
 
@@ -132,7 +136,12 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 Drawable activeDrawable = mBackgroundBlurDrawable != null
                         ? mBackgroundBlurDrawable : mBackground;
                 if (activeDrawable != null) {
-                    draw(canvas, activeDrawable);
+                    boolean drewAxBlur = drawWithAxBlur(canvas, activeDrawable);
+                    if (!drewAxBlur) {
+                        draw(canvas, activeDrawable);
+                    } else {
+                        updateBounds(activeDrawable);
+                    }
                     if (GlassRim.isEnabled(mContext)) {
                         Rect rimBounds = activeDrawable.getBounds();
                         GlassRim.drawRoundedRim(
@@ -159,12 +168,16 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (mDrawDismissButtonCutout) {
                 canvas.clipPath(calculateDismissButtonCutoutPath(backgroundBounds));
             }
-            if (mBackgroundBlurDrawable != null) {
-                mBackgroundBlurDrawable.setBounds(backgroundBounds);
-                mBackgroundBlurDrawable.draw(canvas);
-            } else if (mBackground != null) {
-                mBackground.setBounds(backgroundBounds);
-                mBackground.draw(canvas);
+            boolean drewAxBlur = backgroundBounds != null
+                    && drawAxBlurInBounds(canvas, backgroundBounds);
+            if (!drewAxBlur) {
+                if (mBackgroundBlurDrawable != null) {
+                    mBackgroundBlurDrawable.setBounds(backgroundBounds);
+                    mBackgroundBlurDrawable.draw(canvas);
+                } else if (mBackground != null) {
+                    mBackground.setBounds(backgroundBounds);
+                    mBackground.draw(canvas);
+                }
             }
             if (backgroundBounds != null && GlassRim.isEnabled(mContext)) {
                 GlassRim.drawRoundedRim(
@@ -273,9 +286,68 @@ public class NotificationBackgroundView extends View implements Dumpable,
         }
     }
 
+    private boolean drawWithAxBlur(Canvas canvas, Drawable drawable) {
+        if (!GlassRim.isAxBlurEnabled(mContext)) {
+            if (mAxBlurEngine != null) {
+                mAxBlurEngine.setEnabled(false);
+            }
+            return false;
+        }
+        int top = 0;
+        int bottom = getActualHeight();
+        if (mBottomIsRounded && mBottomAmountClips && !mExpandAnimationRunning) {
+            bottom -= mClipBottomAmount;
+        }
+        int left = 0;
+        int right = getWidth();
+        if (mActualWidth != -1 && mActualWidth < getWidth()) {
+            if (isAlignedToRight()) {
+                left = getWidth() - mActualWidth;
+            } else {
+                right = mActualWidth;
+            }
+        }
+        mAxBlurBounds.set(left, top, right, bottom);
+        return drawAxBlurInBounds(canvas, mAxBlurBounds);
+    }
+
+    private void updateBounds(Drawable drawable) {
+        if (drawable != null) {
+            drawable.setBounds(mAxBlurBounds);
+        }
+    }
+
+    private boolean drawAxBlurInBounds(Canvas canvas, Rect bounds) {
+        if (!GlassRim.isAxBlurEnabled(mContext)) {
+            if (mAxBlurEngine != null) {
+                mAxBlurEngine.setEnabled(false);
+            }
+            return false;
+        }
+        if (bounds.isEmpty()) {
+            return false;
+        }
+        if (mAxBlurEngine == null) {
+            mAxBlurEngine = new BlurEngine(this);
+        }
+        mAxBlurEngine.setEnabled(true);
+        mAxBlurEngine.setOverlayColor(AxBlurColors.surfaceContainerTint(mContext));
+        return mAxBlurEngine.draw(canvas, bounds, mCornerRadii, mDrawableAlpha);
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (mAxBlurEngine != null) {
+            mAxBlurEngine.onVisibilityAggregated(isVisible);
+        }
+    }
+
     @Override
     protected boolean verifyDrawable(Drawable who) {
-        return super.verifyDrawable(who) || who == mBackground;
+        return (mAxBlurEngine != null && mAxBlurEngine.verifyDrawable(who))
+                || super.verifyDrawable(who)
+                || who == mBackground;
     }
 
     @Override

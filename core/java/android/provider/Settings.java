@@ -14523,6 +14523,20 @@ public final class Settings {
         public static final String QS_REQUIRE_UNLOCK = "qs_require_unlock";
 
         /**
+         * Enable Axion BlurEngine backdrop blur for supported SystemUI surfaces (1 = on, 0 = off)
+         * @hide
+         */
+        @Readable
+        public static final String AX_BLUR_ENABLED = "ax_blur_enabled";
+
+        /**
+         * System blur radius percentage (0..100) consumed by ax_blur BlurEngine
+         * @hide
+         */
+        @Readable
+        public static final String SYSTEM_BLUR_RADIUS_PCT = "system_blur_radius_pct";
+
+        /**
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */

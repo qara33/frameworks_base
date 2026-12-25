@@ -47,6 +47,7 @@ object GlassRim {
     @Volatile
     private var initialized = false
     private val enabledState = mutableStateOf(true)
+    private val axBlurEnabledState = mutableStateOf(false)
 
     // UI-thread scratch objects to avoid per-frame allocations during scroll.
     private val scratchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -71,31 +72,63 @@ object GlassRim {
             true
         }
 
+    private fun readAxBlurSetting(context: Context): Boolean =
+        try {
+            Settings.Secure.getIntForUser(
+                context.contentResolver,
+                Settings.Secure.AX_BLUR_ENABLED,
+                0,
+                UserHandle.USER_CURRENT,
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+
     fun ensureInitialized(context: Context) {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
             val appContext = context.applicationContext ?: context
             enabledState.value = readSetting(appContext)
+            axBlurEnabledState.value = readAxBlurSetting(appContext)
             try {
-                val uri = Settings.System.getUriFor(Settings.System.QS_GLASS_RIM_ENABLED)
                 val observer =
                     object : ContentObserver(Handler(Looper.getMainLooper())) {
                         override fun onChange(selfChange: Boolean) {
                             enabledState.value = readSetting(appContext)
+                            axBlurEnabledState.value = readAxBlurSetting(appContext)
                         }
                     }
                 appContext.contentResolver.registerContentObserver(
-                    uri,
+                    Settings.System.getUriFor(Settings.System.QS_GLASS_RIM_ENABLED),
                     false,
                     observer,
-                    UserHandle.USER_CURRENT,
+                    UserHandle.USER_ALL,
+                )
+                appContext.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.AX_BLUR_ENABLED),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
                 )
             } catch (_: Throwable) {
                 // Safe fallback in unit tests or restricted contexts.
             }
             initialized = true
         }
+    }
+
+    @JvmStatic
+    fun isAxBlurEnabled(context: Context): Boolean {
+        ensureInitialized(context)
+        return axBlurEnabledState.value
+    }
+
+    @Composable
+    fun rememberAxBlurEnabled(): Boolean {
+        val context = LocalContext.current
+        remember(context) { ensureInitialized(context) }
+        return axBlurEnabledState.value
     }
 
     @JvmStatic
