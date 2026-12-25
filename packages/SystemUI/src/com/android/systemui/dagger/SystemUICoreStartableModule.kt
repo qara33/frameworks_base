@@ -60,6 +60,7 @@ import com.android.systemui.statusbar.notification.headsup.StatusBarHeadsUpChang
 import com.android.systemui.stylus.StylusUsiPowerStartable
 import com.android.systemui.temporarydisplay.chipbar.ChipbarCoordinator
 import com.android.systemui.usb.StorageNotification
+import com.android.systemui.usb.UsbModePickerDialogDelegate
 import com.android.systemui.util.NotificationChannels
 import com.android.systemui.wmshell.WMShell
 import dagger.Binds
@@ -342,4 +343,9 @@ abstract class SystemUICoreStartableModule {
     @Binds
     @IntoSet
     abstract fun bindDynamicBarChipsRefiner(impl: AxDynamicBarChipsRefiner): OngoingActivityChipsRefiner
+
+    @Binds
+    @IntoMap
+    @ClassKey(UsbModePickerDialogDelegate::class)
+    abstract fun bindUsbModePickerDialogDelegate(impl: UsbModePickerDialogDelegate): CoreStartable
 }
