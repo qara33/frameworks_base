@@ -14537,6 +14537,34 @@ public final class Settings {
         public static final String SYSTEM_BLUR_RADIUS_PCT = "system_blur_radius_pct";
 
         /**
+         * Enable privacy fake location coordinates for user apps (1 = on, 0 = off)
+         * @hide
+         */
+        @Readable
+        public static final String FAKE_LOCATION_ENABLED = "fake_location_enabled";
+
+        /**
+         * Latitude string (-90..90) used when FAKE_LOCATION_ENABLED is active
+         * @hide
+         */
+        @Readable
+        public static final String FAKE_LOCATION_LAT = "fake_location_lat";
+
+        /**
+         * Longitude string (-180..180) used when FAKE_LOCATION_ENABLED is active
+         * @hide
+         */
+        @Readable
+        public static final String FAKE_LOCATION_LNG = "fake_location_lng";
+
+        /**
+         * Comma-separated target packages for FAKE_LOCATION_ENABLED (empty = none)
+         * @hide
+         */
+        @Readable
+        public static final String FAKE_LOCATION_APPS = "fake_location_apps";
+
+        /**
          * Comma-separated list of packages for which ADB and Developer Options appear disabled
          * @hide
          */

@@ -948,6 +948,11 @@ public class LocationProviderManager extends
                 return null;
             }
 
+            if (!mEmergencyHelper.isInEmergency(0)) {
+                fineLocationResult = FakeLocationHelper.maybeReplaceResult(
+                        mContext, getIdentity(), fineLocationResult);
+            }
+
             LocationResult permittedLocationResult = Objects.requireNonNull(
                     getPermittedLocationResult(fineLocationResult, getPermissionLevel()));
 
@@ -1877,6 +1882,10 @@ public class LocationProviderManager extends
             if (identity.getPid() == Process.myPid()) {
                 location = new Location(location);
             }
+        }
+
+        if (location != null && !mEmergencyHelper.isInEmergency(0)) {
+            location = FakeLocationHelper.maybeReplace(mContext, identity, location);
         }
 
         return location;
