@@ -81,6 +81,7 @@ import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.flags.QsEditModeFocusFixes
 import com.android.systemui.qs.flags.QsEditModeHoverFixes
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQSPanelStyle
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberTileShapeMode
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileShapeCornerRadius
 import com.android.systemui.qs.panels.ui.compose.selection.SelectionDefaults.BADGE_ANGLE_RAD
@@ -217,25 +218,36 @@ fun InteractiveTileContainer(
     }
 }
 
+@Composable
 private fun Modifier.selectionBorder(
     selectionColor: Color,
     selectionBorderWidth: Dp,
     cornerRadius: Dp,
     selectionAlpha: () -> Float = { 0f },
 ): Modifier {
+    val classicStyle = rememberQSPanelStyle()
     return drawWithContent {
         drawContent()
 
         // Draw the border on the inside of the tile
         val borderWidth = selectionBorderWidth.toPx()
-        drawRoundRect(
-            SolidColor(selectionColor),
-            cornerRadius = CornerRadius(cornerRadius.toPx()),
-            topLeft = Offset(borderWidth / 2, borderWidth / 2),
-            size = Size(size.width - borderWidth, size.height - borderWidth),
-            style = Stroke(borderWidth),
-            alpha = selectionAlpha(),
-        )
+        if (classicStyle) {
+            drawCircle(
+                brush = SolidColor(selectionColor),
+                radius = (kotlin.math.min(size.width, size.height) - borderWidth) / 2f,
+                style = Stroke(borderWidth),
+                alpha = selectionAlpha(),
+            )
+        } else {
+            drawRoundRect(
+                SolidColor(selectionColor),
+                cornerRadius = CornerRadius(cornerRadius.toPx()),
+                topLeft = Offset(borderWidth / 2, borderWidth / 2),
+                size = Size(size.width - borderWidth, size.height - borderWidth),
+                style = Stroke(borderWidth),
+                alpha = selectionAlpha(),
+            )
+        }
     }
 }
 

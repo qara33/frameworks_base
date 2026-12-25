@@ -32,22 +32,27 @@ import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -187,6 +192,14 @@ fun ContentScope.Tile(
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
+        val classicStyle = rememberQSPanelStyle()
+        val iconShapeKey = rememberQSTileIconShapeKey()
+        val labelHide = classicStyle && rememberQSTileLabelHide()
+        val tileHeight = if (!classicStyle || labelHide) {
+            CommonTileDefaults.TileHeight
+        } else {
+            CommonTileDefaults.TileHeight + 32.dp
+        }
         val shapeMode = rememberTileShapeMode()
         val tileShape by TileDefaults.animateTileShapeAsState(uiState, shapeMode)
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
@@ -230,19 +243,28 @@ fun ContentScope.Tile(
             modifier = modifier,
             enabled = Flags.enableQsTileTooltips(),
         ) { modifier ->
+            val outerColor: () -> Color =
+                if (classicStyle) { { Color.Transparent } } else { { animatedColor } }
             TileExpandable(
                 expandable = expandable,
-                color = { animatedColor },
+                color = outerColor,
                 shape = tileShape,
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
+                classicStyle = classicStyle,
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
-                        .rimBorder(
-                            shape = tileShape,
-                            isActive = uiState.visualState == STATE_ACTIVE && !isDualTarget,
-                            enabled = glassEnabled,
+                        .then(
+                            if (!classicStyle) {
+                                Modifier.rimBorder(
+                                    shape = tileShape,
+                                    isActive = uiState.visualState == STATE_ACTIVE && !isDualTarget,
+                                    enabled = glassEnabled,
+                                )
+                            } else {
+                                Modifier
+                            }
                         )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
@@ -250,6 +272,7 @@ fun ContentScope.Tile(
                         )
                         .sysuiResTag("tile_expandable")
                         .fillMaxWidth()
+                        .height(tileHeight)
                         .bounceable(
                             currentBounceableInfo.bounceable,
                             currentBounceableInfo.previousTile,
@@ -326,7 +349,20 @@ fun ContentScope.Tile(
                     modifier = contentRevealModifier,
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
-                    if (iconOnly) {
+                    if (classicStyle) {
+                        ClassicTileContent(
+                            label = uiState.label,
+                            secondaryLabel = uiState.secondaryLabel,
+                            iconProvider = iconProvider,
+                            iconShapeKey = iconShapeKey,
+                            colors = colors,
+                            labelHide = labelHide,
+                            modifier =
+                                Modifier.align(Alignment.TopCenter).bounceScale {
+                                    currentBounceableInfo.bounceable.iconBounceScale
+                                },
+                        )
+                    } else if (iconOnly) {
                         SmallTileContent(
                             iconProvider = iconProvider,
                             color = colors.icon,
@@ -377,6 +413,7 @@ private fun TileExpandable(
     shape: Shape,
     squishiness: () -> Float,
     hapticsViewModel: TileHapticsViewModel?,
+    classicStyle: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable (Expandable) -> Unit,
 ) {
@@ -385,9 +422,9 @@ private fun TileExpandable(
         controller = rememberExpandableController(color = color, shape = shape),
         modifier =
             modifier
-                .clip(shape)
                 .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
-                .verticalSquish(squishiness),
+                .verticalSquish(squishiness)
+                .thenIf(!classicStyle) { Modifier.clip(shape) },
         useModifierBasedImplementation = true,
     ) {
         content(hapticsViewModel?.createStateAwareExpandable(it) ?: it)
@@ -548,6 +585,9 @@ data class TileColors(
     val label: Color,
     val secondaryLabel: Color,
     val icon: Color,
+    val outline: Color,
+    val classicLabel: Color,
+    val classicSecondaryLabel: Color,
 )
 
 @VisibleForTesting
@@ -566,6 +606,9 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onPrimary,
             secondaryLabel = MaterialTheme.colorScheme.onPrimary,
             icon = MaterialTheme.colorScheme.onPrimary,
+            outline = MaterialTheme.colorScheme.primary,
+            classicLabel = MaterialTheme.colorScheme.onSurface,
+            classicSecondaryLabel = MaterialTheme.colorScheme.onSurface,
         )
 
     /** An active tile with dual target only show the active color on the icon */
@@ -579,6 +622,9 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onPrimary,
+            outline = MaterialTheme.colorScheme.primary,
+            classicLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .9f),
+            classicSecondaryLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f),
         )
     }
 
@@ -592,6 +638,9 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.onSurface,
+            classicLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .9f),
+            classicSecondaryLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f),
         )
     }
 
@@ -605,6 +654,9 @@ private object TileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.onSurface,
+            classicLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .9f),
+            classicSecondaryLabel = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f),
         )
     }
 
@@ -619,6 +671,9 @@ private object TileDefaults {
             label = onSurfaceVariantColor,
             secondaryLabel = onSurfaceVariantColor,
             icon = onSurfaceVariantColor,
+            outline = onSurfaceVariantColor,
+            classicLabel = onSurfaceVariantColor,
+            classicSecondaryLabel = onSurfaceVariantColor,
         )
     }
 
@@ -766,6 +821,88 @@ internal fun rememberTileShapeMode(): Int {
     val context = LocalContext.current
     remember(context) { QsTileShapeState.ensureInitialized(context) }
     return QsTileShapeState.mode.intValue
+}
+
+/**
+ * Shared observer for classic QS panel settings (single process-wide listener).
+ */
+private object QsClassicStyleState {
+    @Volatile private var initialized = false
+    val classicStyle = mutableStateOf(false)
+    val labelHide = mutableStateOf(false)
+    val iconShapeKey = mutableStateOf("circle")
+
+    private fun refresh(context: Context) {
+        val cr = context.contentResolver
+        classicStyle.value = try {
+            Settings.System.getIntForUser(
+                cr, Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT
+            ) != 0
+        } catch (_: Throwable) { false }
+        labelHide.value = try {
+            Settings.System.getIntForUser(
+                cr, Settings.System.QS_TILE_LABEL_HIDE, 0, UserHandle.USER_CURRENT
+            ) != 0
+        } catch (_: Throwable) { false }
+        iconShapeKey.value = try {
+            Settings.System.getStringForUser(
+                cr, Settings.System.QS_TILE_ICON_SHAPE, UserHandle.USER_CURRENT
+            ) ?: "circle"
+        } catch (_: Throwable) { "circle" }
+    }
+
+    fun ensureInitialized(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            val appCtx = context.applicationContext ?: context
+            refresh(appCtx)
+            try {
+                val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) {
+                        refresh(appCtx)
+                    }
+                }
+                val cr = appCtx.contentResolver
+                for (key in listOf(
+                    Settings.System.QS_PANEL_STYLE,
+                    Settings.System.QS_TILE_LABEL_HIDE,
+                    Settings.System.QS_TILE_ICON_SHAPE,
+                )) {
+                    cr.registerContentObserver(
+                        Settings.System.getUriFor(key),
+                        false,
+                        observer,
+                        UserHandle.USER_ALL,
+                    )
+                }
+            } catch (_: Throwable) {
+                // Safe fallback in unit tests or restricted contexts.
+            }
+            initialized = true
+        }
+    }
+}
+
+@Composable
+internal fun rememberQSPanelStyle(): Boolean {
+    val context = LocalContext.current
+    remember(context) { QsClassicStyleState.ensureInitialized(context) }
+    return QsClassicStyleState.classicStyle.value
+}
+
+@Composable
+internal fun rememberQSTileLabelHide(): Boolean {
+    val context = LocalContext.current
+    remember(context) { QsClassicStyleState.ensureInitialized(context) }
+    return QsClassicStyleState.labelHide.value
+}
+
+@Composable
+internal fun rememberQSTileIconShapeKey(): String {
+    val context = LocalContext.current
+    remember(context) { QsClassicStyleState.ensureInitialized(context) }
+    return QsClassicStyleState.iconShapeKey.value
 }
 
 internal fun tileShapeCornerRadius(shapeMode: Int, defaultRadius: Dp): Dp =

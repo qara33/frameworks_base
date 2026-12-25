@@ -6334,6 +6334,34 @@ public final class Settings {
         public static final String QS_GLASS_RIM_ENABLED = "qs_glass_rim_enabled";
 
         /**
+         * QS tile corner shape style (0 = default, 1 = rounded square, 2 = square, 3 = circle)
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_SHAPE = "qs_tile_shape";
+
+        /**
+         * QS panel style (0 = card style, 1 = classic icon-above-label style)
+         * @hide
+         */
+        @Readable
+        public static final String QS_PANEL_STYLE = "qs_panel_style";
+
+        /**
+         * Whether to hide tile labels in classic QS panel style (1 = hide, 0 = show)
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_LABEL_HIDE = "qs_tile_label_hide";
+
+        /**
+         * Icon shape key for classic QS panel style
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_ICON_SHAPE = "qs_tile_icon_shape";
+
+        /**
          * GameSpace: List of added games by user
          * @hide
          */
@@ -6347,12 +6375,6 @@ public final class Settings {
         @Readable
         public static final String GAMESPACE_SUPPRESS_FULLSCREEN_INTENT =
                 "gamespace_suppress_fullscreen_intent";
-
-         * QS tile corner shape style (0 = default, 1 = rounded square, 2 = square, 3 = circle)
-         * @hide
-         */
-        @Readable
-        public static final String QS_TILE_SHAPE = "qs_tile_shape";
 
         /**
          * Whether to show the force stop button in notification guts (1 = on, 0 = off)
