@@ -116,7 +116,8 @@ constructor(
         isAutoConfirmEnabled
             .map { isAutoConfirmEnabled ->
                 repository.getPinLength().takeIf {
-                    isAutoConfirmEnabled && it == repository.hintedPinLength
+                    isAutoConfirmEnabled &&
+                        it in LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH..repository.hintedPinLength
                 }
             }
             .stateIn(

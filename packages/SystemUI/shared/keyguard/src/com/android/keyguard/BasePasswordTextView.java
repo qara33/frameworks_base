@@ -40,6 +40,7 @@ public abstract class BasePasswordTextView extends FrameLayout {
     private String mText = "";
     private UserActivityListener mUserActivityListener;
     protected boolean mIsPinHinting;
+    protected int mPinLength;
     protected PinShapeInput mPinShapeInput;
     protected boolean mShowPassword = true;
     protected boolean mUsePinShapes = false;
@@ -217,7 +218,18 @@ public abstract class BasePasswordTextView extends FrameLayout {
         }
 
         mPinShapeInput = inflatePinShapeInput(isPinHinting);
+        if (isPinHinting && mPinLength > 0) {
+            mPinShapeInput.setPinLength(mPinLength);
+        }
         addView(mPinShapeInput.getView());
+    }
+
+    /** Updates the hinted PIN length for the active PinShapeInput. */
+    public void setPinLength(int pinLength) {
+        mPinLength = pinLength;
+        if (mPinShapeInput != null && mIsPinHinting && pinLength > 0) {
+            mPinShapeInput.setPinLength(pinLength);
+        }
     }
 
     /** Controls whether the last entered digit is briefly shown after being entered */

@@ -35,7 +35,7 @@ import com.android.systemui.res.R;
 
 /**
  * This class contains implementation for methods that will be used when user has set a
- * six digit pin on their device
+ * fixed-length auto-confirm pin on their device
  */
 public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
 
@@ -52,15 +52,31 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
         mPinShapeAdapter = new PinShapeAdapter(context);
         mPinLength = DEFAULT_PIN_LENGTH;
         mDotDiameter = context.getResources().getDimensionPixelSize(R.dimen.password_shape_size);
+        rebuildPinDots();
+    }
 
+    @Override
+    public void setPinLength(int pinLength) {
+        if (pinLength < 1 || pinLength == mPinLength) {
+            return;
+        }
+        mPinLength = pinLength;
+        mPosition = 0;
+        rebuildPinDots();
+    }
+
+    private void rebuildPinDots() {
+        removeAllViews();
+        final int dotColor = getPinHintDotColor();
+        final Context context = getContext();
         for (int i = 0; i < mPinLength; i++) {
-            ImageView pinDot = new ImageView(context, attrs);
+            ImageView pinDot = new ImageView(context);
             LayoutParams layoutParams = new LayoutParams(mDotDiameter, mDotDiameter);
             pinDot.setLayoutParams(layoutParams);
             pinDot.setImageResource(PinBouncerConstants.pinDotAvd);
             if (pinDot.getDrawable() != null) {
                 Drawable drawable = DrawableCompat.wrap(pinDot.getDrawable());
-                DrawableCompat.setTint(drawable, getPinHintDotColor());
+                DrawableCompat.setTint(drawable, dotColor);
             }
             addView(pinDot);
         }
@@ -68,7 +84,7 @@ public class PinShapeHintingView extends LinearLayout implements PinShapeInput {
 
     @Override
     public void append() {
-        if (mPosition == DEFAULT_PIN_LENGTH) {
+        if (mPosition >= mPinLength) {
             return;
         }
         setAnimatedDrawable((ImageView) getChildAt(mPosition), mPinShapeAdapter.getShape(mPosition),

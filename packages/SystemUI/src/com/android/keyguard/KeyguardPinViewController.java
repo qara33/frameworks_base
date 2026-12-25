@@ -107,6 +107,7 @@ public class KeyguardPinViewController
         mView.onDevicePostureChanged(mPostureController.getDevicePosture());
         mPostureController.addCallback(mPostureCallback);
         mPasswordEntry.setUsePinShapes(true);
+        mPinLength = mLockPatternUtils.getPinLength(mSelectedUserInteractor.getSelectedUserId());
         updateAutoConfirmationState();
         mView.updatePinScrambling(
                 LineageSettings.System.getIntForUser(getContext().getContentResolver(),
@@ -191,15 +192,20 @@ public class KeyguardPinViewController
     }
     /** Updates whether to use pin hinting or not. */
     void updatePinHinting() {
-        mPasswordEntry.setIsPinHinting(isAutoPinConfirmEnabledInSettings() && isPinHinting()
-                && !mDisabledAutoConfirmation);
+        boolean isHinting = isAutoPinConfirmEnabledInSettings() && isPinHinting()
+                && !mDisabledAutoConfirmation;
+        mPasswordEntry.setIsPinHinting(isHinting);
+        if (isHinting) {
+            mPasswordEntry.setPinLength((int) mPinLength);
+        }
     }
 
     /**
      * Responsible for identifying if PIN hinting is to be enabled or not
      */
     private boolean isPinHinting() {
-        return mPinLength == DEFAULT_PIN_LENGTH;
+        return mPinLength >= LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH
+                && mPinLength <= DEFAULT_PIN_LENGTH;
     }
 
     /**

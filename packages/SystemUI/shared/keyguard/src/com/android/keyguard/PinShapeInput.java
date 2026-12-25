@@ -52,6 +52,11 @@ public interface PinShapeInput {
     }
 
     /**
+     * Updates the expected PIN length when hinting is active.
+     */
+    default void setPinLength(int pinLength) {}
+
+    /**
      * This is the method that is triggered for getting the view
      */
     View getView();
