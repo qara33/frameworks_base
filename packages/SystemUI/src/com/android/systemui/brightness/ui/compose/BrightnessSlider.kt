@@ -111,6 +111,8 @@ import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.shared.model.Icon
+import com.android.axion.blur.AxBlurSurfaceDefaults
+import com.android.axion.blur.axBlurBackground
 import com.android.systemui.common.ui.GlassRim
 import com.android.systemui.common.ui.GlassRim.rimBorder
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -166,6 +168,7 @@ fun BrightnessSlider(
             )
         }
     val colors = SystemUISliderColors.Defaults
+    val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
 
     // The value state is recreated every time gammaValue changes, so we recreate this derivedState
     // We have to use value as that's the value that changes when the user is dragging (gammaValue
@@ -319,6 +322,24 @@ fun BrightnessSlider(
                 }
             }
 
+            val trackBlurModifier =
+                if (axBlurEnabled) {
+                    Modifier
+                        .clip(RoundedCornerShape(SliderTrackRoundedCorner))
+                        .axBlurBackground(
+                            enabled = true,
+                            fallbackColor = Color.Transparent,
+                            tintColor = AxBlurSurfaceDefaults.tintColor(
+                                LocalAndroidColorScheme.current.surfaceEffect1
+                            ),
+                            cornerRadius = SliderTrackRoundedCorner,
+                            highlight = null,
+                            highlightWidth = 0.dp,
+                        )
+                } else {
+                    Modifier
+                }
+
             SliderDefaults.Track(
                 sliderState = sliderState,
                 modifier =
@@ -329,6 +350,7 @@ fun BrightnessSlider(
                                 BrightnessSliderMotionTestKeys.InactiveIconAlpha
                         }
                         .height(dimensions.trackHeight)
+                        .then(trackBlurModifier)
                         .rimBorder(
                             shape = RoundedCornerShape(SliderTrackRoundedCorner),
                             isActive = false,
@@ -426,6 +448,7 @@ private fun drawAutoBrightnessButton(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val glassEnabled = GlassRim.rememberEnabled()
+    val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
     val backgroundColor by animateColorAsState(
         targetValue = if (autoMode) {
             MaterialTheme.colorScheme.primary
@@ -452,7 +475,20 @@ private fun drawAutoBrightnessButton(
         modifier = Modifier
             .size(52.dp)
             .clip(CircleShape)
-            .background(backgroundColor)
+            .then(
+                if (axBlurEnabled) {
+                    Modifier.axBlurBackground(
+                        enabled = true,
+                        fallbackColor = backgroundColor,
+                        tintColor = AxBlurSurfaceDefaults.tintColor(backgroundColor),
+                        cornerRadius = 26.dp,
+                        highlight = null,
+                        highlightWidth = 0.dp,
+                    )
+                } else {
+                    Modifier.background(backgroundColor)
+                }
+            )
             .rimBorder(
                 shape = CircleShape,
                 isActive = autoMode,

@@ -12,6 +12,8 @@ import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import com.android.axion.blur.AxBlurSurfaceDefaults
+import com.android.axion.blur.axBlurBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -178,19 +180,31 @@ internal fun Modifier.islandBlur(
     alpha: Float = LocalBlurAlpha.current,
     highlightWidth: Dp = 0.75.dp,
 ): Modifier {
+    val useAxBlur = GlassRim.rememberAxBlurEnabled()
     val baseColor = tint ?: fallbackColor
     val shape = RoundedCornerShape(cornerRadius)
-    return this
-        .background(
+    val backdrop = if (useAxBlur) {
+        this.axBlurBackground(
+            enabled = true,
+            fallbackColor = baseColor,
+            tintColor = AxBlurSurfaceDefaults.tintColor(baseColor),
+            cornerRadius = cornerRadius,
+            alpha = alpha,
+            highlight = null,
+            highlightWidth = 0.dp,
+        )
+    } else {
+        this.background(
             color = baseColor.copy(alpha = baseColor.alpha * alpha),
             shape = shape,
         )
-        .rimBorder(
-            shape = shape,
-            isActive = false,
-            width = highlightWidth,
-            alpha = alpha,
-        )
+    }
+    return backdrop.rimBorder(
+        shape = shape,
+        isActive = false,
+        width = highlightWidth,
+        alpha = alpha,
+    )
 }
 
 /**

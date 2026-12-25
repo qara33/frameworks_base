@@ -102,6 +102,8 @@ import com.android.compose.modifiers.size
 import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.systemui.common.shared.model.Icon
+import com.android.axion.blur.AxBlurSurfaceDefaults
+import com.android.axion.blur.axBlurBackground
 import com.android.systemui.common.ui.GlassRim
 import com.android.systemui.common.ui.GlassRim.rimBorder
 import com.android.systemui.common.ui.compose.Icon
@@ -158,6 +160,29 @@ fun ClassicTileContent(
     val animatedColor by animateColorAsState(colors.background, label = "QSTileCircleBgColor")
     val animatedOutlineColor by animateColorAsState(colors.outline, label = "QSTileOutlineColor")
     val glassEnabled = GlassRim.rememberEnabled()
+    val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
+    val iconBlurModifier =
+        if (!isNoBackground && axBlurEnabled) {
+            Modifier
+                .clip(iconShape)
+                .axBlurBackground(
+                    enabled = true,
+                    fallbackColor = animatedColor,
+                    tintColor = AxBlurSurfaceDefaults.tintColor(animatedColor),
+                    cornerRadius =
+                        if (iconShapeKey == QSTileIconShapes.DEFAULT_KEY) Dp.Unspecified else 0.dp,
+                    highlight = null,
+                    highlightWidth = 0.dp,
+                )
+        } else if (!isNoBackground) {
+            Modifier
+                .clip(iconShape)
+                .drawBehind {
+                    drawRect(color = animatedColor)
+                }
+        } else {
+            Modifier
+        }
     val iconRimModifier =
         if (!isNoBackground && glassEnabled) {
             Modifier.rimBorder(shape = iconShape, enabled = true)
@@ -176,13 +201,7 @@ fun ClassicTileContent(
         Box(
             modifier = Modifier
                 .size(iconBoxSize)
-                .thenIf(!isNoBackground) {
-                    Modifier
-                        .clip(iconShape)
-                        .drawBehind {
-                            drawRect(color = animatedColor)
-                        }
-                }
+                .then(iconBlurModifier)
                 .then(iconRimModifier)
                 .thenIf(overlayPath != null) {
                     // Scale and convert the overlay path once per size/path change instead of

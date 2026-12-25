@@ -27,6 +27,7 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.common.ui.GlassRim
 import com.android.systemui.res.R
 import com.android.systemui.util.children
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
@@ -85,6 +86,37 @@ constructor(
                     val sliderContainer = floatingSlidersContainer.getChildAt(index)
                     if (viewModel.showBlur) {
                         sliderContainer.updateBackground()
+                    }
+                    if (sliderContainer.foreground !is GlassRim.RimDrawable) {
+                        val fallbackRadius =
+                            sliderContainer.context.resources
+                                .getDimensionPixelSize(
+                                    R.dimen.volume_dialog_floating_slider_background_corner_radius
+                                )
+                                .toFloat()
+                        sliderContainer.foreground =
+                            GlassRim.RimDrawable.withCornerRadii(
+                                context = sliderContainer.context,
+                                cornerRadiiProvider = { out ->
+                                    val bg = sliderContainer.background
+                                    val gd = when (bg) {
+                                        is GradientDrawable -> bg
+                                        is LayerDrawable ->
+                                            (0 until bg.numberOfLayers)
+                                                .asSequence()
+                                                .map { bg.getDrawable(it) }
+                                                .filterIsInstance<GradientDrawable>()
+                                                .firstOrNull()
+                                        else -> null
+                                    }
+                                    val perCorner = gd?.cornerRadii
+                                    if (perCorner != null && perCorner.size >= 8) {
+                                        System.arraycopy(perCorner, 0, out, 0, 8)
+                                    } else {
+                                        out.fill(gd?.cornerRadius ?: fallbackRadius)
+                                    }
+                                },
+                            )
                     }
                     bindSlider(sliderComponent, sliderContainer, arrayOf(sliderContainer))
                 }

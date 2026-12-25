@@ -46,7 +46,12 @@ object GlassRim {
 
     @Volatile
     private var initialized = false
+    @Volatile
+    private var enabledValue = true
+    @Volatile
+    private var axBlurEnabledValue = false
     private val enabledState = mutableStateOf(true)
+    private val axBlurEnabledState = mutableStateOf(false)
 
     // UI-thread scratch objects to avoid per-frame allocations during scroll.
     private val scratchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -54,6 +59,7 @@ object GlassRim {
     }
     private val scratchPath = Path()
     private val scratchRect = RectF()
+    private val scratchRadii = FloatArray(8)
     private var cachedTop = Float.NaN
     private var cachedBottom = Float.NaN
     private var cachedDark = false
@@ -71,25 +77,52 @@ object GlassRim {
             true
         }
 
+    private fun readAxBlurSetting(context: Context): Boolean =
+        try {
+            Settings.Secure.getIntForUser(
+                context.contentResolver,
+                Settings.Secure.AX_BLUR_ENABLED,
+                0,
+                UserHandle.USER_CURRENT,
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+
     fun ensureInitialized(context: Context) {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
             val appContext = context.applicationContext ?: context
-            enabledState.value = readSetting(appContext)
+            val initialEnabled = readSetting(appContext)
+            val initialAxBlur = readAxBlurSetting(appContext)
+            enabledValue = initialEnabled
+            axBlurEnabledValue = initialAxBlur
+            enabledState.value = initialEnabled
+            axBlurEnabledState.value = initialAxBlur
             try {
-                val uri = Settings.System.getUriFor(Settings.System.QS_GLASS_RIM_ENABLED)
                 val observer =
                     object : ContentObserver(Handler(Looper.getMainLooper())) {
                         override fun onChange(selfChange: Boolean) {
-                            enabledState.value = readSetting(appContext)
+                            val enabled = readSetting(appContext)
+                            val axBlur = readAxBlurSetting(appContext)
+                            enabledValue = enabled
+                            axBlurEnabledValue = axBlur
+                            enabledState.value = enabled
+                            axBlurEnabledState.value = axBlur
                         }
                     }
                 appContext.contentResolver.registerContentObserver(
-                    uri,
+                    Settings.System.getUriFor(Settings.System.QS_GLASS_RIM_ENABLED),
                     false,
                     observer,
-                    UserHandle.USER_CURRENT,
+                    UserHandle.USER_ALL,
+                )
+                appContext.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.AX_BLUR_ENABLED),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
                 )
             } catch (_: Throwable) {
                 // Safe fallback in unit tests or restricted contexts.
@@ -99,9 +132,22 @@ object GlassRim {
     }
 
     @JvmStatic
+    fun isAxBlurEnabled(context: Context): Boolean {
+        ensureInitialized(context)
+        return axBlurEnabledValue
+    }
+
+    @Composable
+    fun rememberAxBlurEnabled(): Boolean {
+        val context = LocalContext.current
+        remember(context) { ensureInitialized(context) }
+        return axBlurEnabledState.value
+    }
+
+    @JvmStatic
     fun isEnabled(context: Context): Boolean {
         ensureInitialized(context)
-        return enabledState.value
+        return enabledValue
     }
 
     @Composable
@@ -156,8 +202,11 @@ object GlassRim {
 
     /**
      * Draws a crisp 0.75 dp specular rounded-rect rim on a Canvas (UI thread only).
+     * When [skipTopEdge] is true, leaves the top edge open so a stacked pill (such as
+     * the volume dialog ringer drawer) does not get cut by a flat inner seam line.
      */
     @JvmStatic
+    @JvmOverloads
     fun drawRoundedRim(
         canvas: Canvas,
         left: Float,
@@ -167,6 +216,7 @@ object GlassRim {
         radii: FloatArray,
         dark: Boolean,
         density: Float,
+        skipTopEdge: Boolean = false,
     ) {
         if (right <= left || bottom <= top || radii.size < 8) return
         val strokeWidth = 0.75f * density
@@ -203,9 +253,27 @@ object GlassRim {
         scratchPaint.strokeWidth = strokeWidth
         scratchPaint.shader = shader
         scratchRect.set(l, t, r, b)
-        val insetRadii = FloatArray(8) { idx -> (radii[idx] - inset).coerceAtLeast(0f) }
+        for (idx in 0 until 8) {
+            scratchRadii[idx] = (radii[idx] - inset).coerceAtLeast(0f)
+        }
         scratchPath.reset()
-        scratchPath.addRoundRect(scratchRect, insetRadii, Path.Direction.CW)
+        if (skipTopEdge) {
+            val maxR = minOf((r - l) * 0.5f, b - t).coerceAtLeast(0f)
+            val br = scratchRadii[4].coerceIn(0f, maxR)
+            val bl = scratchRadii[6].coerceIn(0f, maxR)
+            scratchPath.moveTo(r, t)
+            scratchPath.lineTo(r, b - br)
+            if (br > 0f) {
+                scratchPath.arcTo(r - br * 2f, b - br * 2f, r, b, 0f, 90f, false)
+            }
+            scratchPath.lineTo(l + bl, b)
+            if (bl > 0f) {
+                scratchPath.arcTo(l, b - bl * 2f, l + bl * 2f, b, 90f, 90f, false)
+            }
+            scratchPath.lineTo(l, t)
+        } else {
+            scratchPath.addRoundRect(scratchRect, scratchRadii, Path.Direction.CW)
+        }
         canvas.drawPath(scratchPath, scratchPaint)
     }
 
@@ -213,10 +281,23 @@ object GlassRim {
      * Lightweight foreground drawable that paints the shared glass rim over a View
      * without touching or replacing its background drawable.
      */
-    class RimDrawable(
+    class RimDrawable
+    private constructor(
         private val context: Context,
-        private val cornerRadiusPx: () -> Float,
+        private val cornerRadiiProvider: (FloatArray) -> Unit,
+        private val skipTopEdgeProvider: ((FloatArray) -> Boolean)? = null,
     ) : Drawable() {
+
+        constructor(
+            context: Context,
+            cornerRadiusPx: () -> Float,
+        ) : this(
+            context = context,
+            cornerRadiiProvider = { out ->
+                out.fill(cornerRadiusPx().coerceAtLeast(0f))
+            },
+            skipTopEdgeProvider = null,
+        )
 
         private val radii = FloatArray(8)
 
@@ -224,8 +305,11 @@ object GlassRim {
             if (!isEnabled(context)) return
             val b = bounds
             if (b.isEmpty) return
-            val r = cornerRadiusPx().coerceAtLeast(0f)
-            radii.fill(r)
+            cornerRadiiProvider(radii)
+            for (idx in 0 until 8) {
+                radii[idx] = radii[idx].coerceAtLeast(0f)
+            }
+            val skipTop = skipTopEdgeProvider?.invoke(radii) ?: false
             drawRoundedRim(
                 canvas = canvas,
                 left = b.left.toFloat(),
@@ -235,6 +319,7 @@ object GlassRim {
                 radii = radii,
                 dark = isDarkTheme(context),
                 density = context.resources.displayMetrics.density,
+                skipTopEdge = skipTop,
             )
         }
 
@@ -243,5 +328,15 @@ object GlassRim {
 
         @Deprecated("Deprecated in Java")
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+        companion object {
+            @JvmStatic
+            @JvmOverloads
+            fun withCornerRadii(
+                context: Context,
+                cornerRadiiProvider: (FloatArray) -> Unit,
+                skipTopEdgeProvider: ((FloatArray) -> Boolean)? = null,
+            ): RimDrawable = RimDrawable(context, cornerRadiiProvider, skipTopEdgeProvider)
+        }
     }
 }

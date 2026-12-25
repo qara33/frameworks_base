@@ -127,10 +127,32 @@ constructor(
                 R.dimen.volume_dialog_background_corner_radius
             )
         volumeDialogBackgroundView.foreground =
-            GlassRim.RimDrawable(view.context) {
-                (volumeDialogBackgroundView.background as? GradientDrawable)?.cornerRadius
-                    ?: volumeDialogBgFullRadius.toFloat()
-            }
+            GlassRim.RimDrawable.withCornerRadii(
+                context = view.context,
+                cornerRadiiProvider = { out ->
+                    volumeDialogBackgroundView.readCornerRadii(
+                        volumeDialogBgFullRadius.toFloat(),
+                        out,
+                    )
+                },
+                skipTopEdgeProvider = { radii ->
+                    viewModel.isVolumeDialogVertical &&
+                        radii[0] == 0f &&
+                        radii[1] == 0f &&
+                        radii[2] == 0f &&
+                        radii[3] == 0f
+                },
+            )
+        ringerBackgroundView.foreground =
+            GlassRim.RimDrawable.withCornerRadii(
+                context = view.context,
+                cornerRadiiProvider = { out ->
+                    ringerBackgroundView.readCornerRadii(
+                        volumeDialogBgFullRadius.toFloat(),
+                        out,
+                    )
+                },
+            )
         val bottomDefaultRadius = volumeDialogBgFullRadius.toFloat()
         val bottomCornerRadii =
             floatArrayOf(
@@ -214,6 +236,7 @@ constructor(
                             (volumeDialogBackgroundView.background as GradientDrawable)
                                 .cornerRadii = bottomCornerRadii
                         }
+                        volumeDialogBackgroundView.foreground?.invalidateSelf()
                         when (uiModel.drawerState) {
                             is RingerDrawerState.Initial -> {
                                 drawerContainer.animateAndBindDrawerButtons(
@@ -301,6 +324,7 @@ constructor(
                                 )
                                 ringerBackgroundView.background =
                                     ringerBackgroundView.background.mutate()
+                                ringerBackgroundView.foreground?.invalidateSelf()
                             }
                         }
                     }
@@ -323,6 +347,7 @@ constructor(
                                 )
                             }
                         }
+                        volumeDialogBackgroundView.foreground?.invalidateSelf()
                     }
                 }
             }
@@ -571,6 +596,27 @@ constructor(
             (background as GradientDrawable).cornerRadius = radius
         }
         background.invalidateSelf()
+        foreground?.invalidateSelf()
+    }
+
+    private fun View.readCornerRadii(fallbackRadius: Float, out: FloatArray) {
+        val bg = background
+        val gd = when (bg) {
+            is GradientDrawable -> bg
+            is LayerDrawable ->
+                (0 until bg.numberOfLayers)
+                    .asSequence()
+                    .map { bg.getDrawable(it) }
+                    .filterIsInstance<GradientDrawable>()
+                    .firstOrNull()
+            else -> null
+        }
+        val perCorner = gd?.cornerRadii
+        if (perCorner != null && perCorner.size >= 8) {
+            System.arraycopy(perCorner, 0, out, 0, 8)
+        } else {
+            out.fill(gd?.cornerRadius ?: fallbackRadius)
+        }
     }
 
     private fun View.updateBackground() {

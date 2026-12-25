@@ -95,6 +95,8 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
+import com.android.axion.blur.AxBlurSurfaceDefaults
+import com.android.axion.blur.axBlurBackground
 import com.android.systemui.common.ui.GlassRim
 import com.android.systemui.common.ui.GlassRim.rimBorder
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -185,6 +187,7 @@ fun ContentScope.Tile(
             }
 
         val glassEnabled = GlassRim.rememberEnabled()
+        val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
         val colors = TileDefaults.getColorForState(uiState, iconOnly, glassEnabled)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
@@ -243,8 +246,10 @@ fun ContentScope.Tile(
             modifier = modifier,
             enabled = Flags.enableQsTileTooltips(),
         ) { modifier ->
+            val useAxBlur = !classicStyle && axBlurEnabled
+            val tileBlurRadius = TileDefaults.tileRadius(uiState, shapeMode)
             val outerColor: () -> Color =
-                if (classicStyle) { { Color.Transparent } } else { { animatedColor } }
+                if (classicStyle || useAxBlur) { { Color.Transparent } } else { { animatedColor } }
             TileExpandable(
                 expandable = expandable,
                 color = outerColor,
@@ -255,6 +260,22 @@ fun ContentScope.Tile(
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
+                        .then(
+                            if (useAxBlur) {
+                                Modifier
+                                    .clip(tileShape)
+                                    .axBlurBackground(
+                                        enabled = true,
+                                        fallbackColor = animatedColor,
+                                        tintColor = AxBlurSurfaceDefaults.tintColor(animatedColor),
+                                        cornerRadius = tileBlurRadius,
+                                        highlight = null,
+                                        highlightWidth = 0.dp,
+                                    )
+                            } else {
+                                Modifier
+                            }
+                        )
                         .then(
                             if (!classicStyle) {
                                 Modifier.rimBorder(
