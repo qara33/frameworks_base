@@ -80,7 +80,9 @@ import com.android.systemui.common.ui.compose.gestures.dragSpy
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.flags.QsEditModeFocusFixes
 import com.android.systemui.qs.flags.QsEditModeHoverFixes
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQSPanelStyle
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberTileShapeMode
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileShapeCornerRadius
 import com.android.systemui.qs.panels.ui.compose.selection.SelectionDefaults.BADGE_ANGLE_RAD
@@ -137,7 +139,11 @@ fun InteractiveTileContainer(
     val isClickable = tileState == Selected || tileState == Removable
 
     val selectionRadius =
-        tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
+        tileShapeCornerRadius(
+            if (com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQSPanelStyle()) 0
+            else rememberTileShapeMode(),
+            InactiveTileCornerRadius,
+        )
     Box(
         modifier.resizable(tileState == Selected, resizingState).selectionBorder(
             selectionColor = MaterialTheme.colorScheme.primary,
@@ -217,25 +223,40 @@ fun InteractiveTileContainer(
     }
 }
 
+@Composable
 private fun Modifier.selectionBorder(
     selectionColor: Color,
     selectionBorderWidth: Dp,
     cornerRadius: Dp,
     selectionAlpha: () -> Float = { 0f },
 ): Modifier {
+    val classicStyle = rememberQSPanelStyle()
+    val tileHeight = CommonTileDefaults.TileHeight
     return drawWithContent {
         drawContent()
 
         // Draw the border on the inside of the tile
         val borderWidth = selectionBorderWidth.toPx()
-        drawRoundRect(
-            SolidColor(selectionColor),
-            cornerRadius = CornerRadius(cornerRadius.toPx()),
-            topLeft = Offset(borderWidth / 2, borderWidth / 2),
-            size = Size(size.width - borderWidth, size.height - borderWidth),
-            style = Stroke(borderWidth),
-            alpha = selectionAlpha(),
-        )
+        if (classicStyle) {
+            val circleSize =
+                kotlin.math.min(size.width, kotlin.math.min(size.height, tileHeight.toPx()))
+            drawCircle(
+                brush = SolidColor(selectionColor),
+                radius = (circleSize - borderWidth) / 2f,
+                center = Offset(size.width / 2f, circleSize / 2f),
+                style = Stroke(borderWidth),
+                alpha = selectionAlpha(),
+            )
+        } else {
+            drawRoundRect(
+                SolidColor(selectionColor),
+                cornerRadius = CornerRadius(cornerRadius.toPx()),
+                topLeft = Offset(borderWidth / 2, borderWidth / 2),
+                size = Size(size.width - borderWidth, size.height - borderWidth),
+                style = Stroke(borderWidth),
+                alpha = selectionAlpha(),
+            )
+        }
     }
 }
 

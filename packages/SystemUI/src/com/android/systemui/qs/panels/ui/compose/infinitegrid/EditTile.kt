@@ -175,6 +175,7 @@ import com.android.systemui.qs.panels.ui.compose.dragAndDropRemoveZone
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileList
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileSource
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQSPanelStyle
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberTileShapeMode
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileShapeCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileArrangementPadding
@@ -606,10 +607,18 @@ private fun CurrentTilesGrid(
     onEditAction: (EditAction) -> Unit,
 ) {
     val currentListState by rememberUpdatedState(listState)
+    val classicStyle = rememberQSPanelStyle()
+    val labelHide = classicStyle && rememberQSTileLabelHide()
+    val effectiveTileHeight = if (classicStyle && !labelHide) TileHeight + 38.dp else TileHeight
     val totalRows = listState.tiles.lastOrNull()?.row ?: 0
     val totalHeight by
         animateDpAsState(
-            gridHeight(totalRows + 1, TileHeight, TileArrangementPadding, CurrentTilesGridPadding),
+            gridHeight(
+                totalRows + 1,
+                effectiveTileHeight,
+                TileArrangementPadding,
+                CurrentTilesGridPadding,
+            ),
             label = "QSEditCurrentTilesGridHeight",
         )
     val gridState = rememberLazyGridState()
@@ -867,8 +876,12 @@ fun LazyGridScope.EditTiles(
             is TileGridCell ->
                 if (listState.isMoving(cell.tile.tileSpec)) {
                     // If the tile is being moved, replace it with a visible spacer
+                    val classicStyle = rememberQSPanelStyle()
                     val spacerRadius =
-                        tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
+                        tileShapeCornerRadius(
+                            if (classicStyle) 0 else rememberTileShapeMode(),
+                            InactiveTileCornerRadius,
+                        )
                     SpacerGridCell(
                         Modifier.background(
                             color =
@@ -1039,7 +1052,10 @@ private fun LazyGridItemScope.TileGridCell(
         val placeTileLabel = stringResource(R.string.accessibility_qs_edit_place_tile_action)
         val containerAlpha by animateFloatAsState(if (tileState == TileState.GreyedOut) .4f else 1f)
         val tileRadius =
-            tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
+            tileShapeCornerRadius(
+                if (rememberQSPanelStyle()) 0 else rememberTileShapeMode(),
+                InactiveTileCornerRadius,
+            )
         Box(
             Modifier.fillMaxSize()
                 .clearAndSetSemantics {
@@ -1181,7 +1197,10 @@ private fun AvailableTileGridCell(
                     }
                 }
             val availRadius =
-                tileShapeCornerRadius(rememberTileShapeMode(), InactiveTileCornerRadius)
+                tileShapeCornerRadius(
+                    if (rememberQSPanelStyle()) 0 else rememberTileShapeMode(),
+                    InactiveTileCornerRadius,
+                )
             Box(
                 Modifier.then(draggableModifier)
                     .fillMaxSize()
@@ -1427,6 +1446,9 @@ private object EditModeTileDefaults {
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
+            outline = MaterialTheme.colorScheme.onSurface,
+            classicLabel = MaterialTheme.colorScheme.onSurface,
+            classicSecondaryLabel = MaterialTheme.colorScheme.onSurface,
         )
 }
 
