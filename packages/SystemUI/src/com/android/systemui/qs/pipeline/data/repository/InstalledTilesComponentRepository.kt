@@ -24,6 +24,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.ResolveInfoFlags
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.os.UserHandle
 import android.service.quicksettings.TileService
 import androidx.annotation.GuardedBy
@@ -60,6 +62,10 @@ constructor(
 ) : InstalledTilesComponentRepository {
 
     @GuardedBy("userMap") private val userMap = mutableMapOf<Int, StateFlow<List<ServiceInfo>>>()
+    private val hasHardwareGyro: Boolean by lazy {
+        context.getSystemService(SensorManager::class.java)
+            ?.getDefaultSensor(Sensor.TYPE_GYROSCOPE_UNCALIBRATED) != null
+    }
 
     override fun getInstalledTilesComponents(userId: Int): Flow<Set<ComponentName>> =
         synchronized(userMap) { getForUserLocked(userId) }
@@ -97,6 +103,7 @@ constructor(
             .queryIntentServicesAsUser(INTENT, FLAGS, userId)
             .mapNotNull { it.serviceInfo }
             .filter { it.permission == BIND_QUICK_SETTINGS_TILE }
+            .filter { hasHardwareGyro || it.componentName != MOTION_ASSIST_TILE }
             .filter {
                 try {
                     packageManager.isComponentActuallyEnabled(it)
@@ -110,6 +117,11 @@ constructor(
 
     companion object {
         private val INTENT = Intent(TileService.ACTION_QS_TILE)
+        private val MOTION_ASSIST_TILE =
+            ComponentName(
+                "com.google.android.gms",
+                "com.google.android.gms.motionsicknessassist.settings.MotionSicknessAssistTileService",
+            )
         private val FLAGS =
             ResolveInfoFlags.of(
                 (PackageManager.GET_SERVICES or
