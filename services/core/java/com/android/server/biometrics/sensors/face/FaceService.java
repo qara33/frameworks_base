@@ -52,6 +52,7 @@ import android.os.RemoteException;
 import android.os.ResultReceiver;
 import android.os.ServiceManager;
 import android.os.ShellCallback;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.util.Pair;
@@ -72,6 +73,7 @@ import com.android.server.biometrics.sensors.ClientMonitorCallbackConverter;
 import com.android.server.biometrics.sensors.LockoutResetDispatcher;
 import com.android.server.biometrics.sensors.LockoutTracker;
 import com.android.server.biometrics.sensors.face.aidl.FaceProvider;
+import com.android.server.biometrics.sensors.face.sense.SenseProvider;
 
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
@@ -100,6 +102,8 @@ public class FaceService extends SystemService {
             mBiometricStateCallback;
     @NonNull
     private final AuthenticationStateListeners mAuthenticationStateListeners;
+    @NonNull
+    private final BiometricContext mBiometricContext;
     @NonNull
     private final FaceProviderFunction mFaceProviderFunction;
 
@@ -663,7 +667,7 @@ public class FaceService extends SystemService {
                 FaceSensorConfigurations faceSensorConfigurations) {
             super.registerAuthenticators_enforcePermission();
 
-            if (!faceSensorConfigurations.hasSensorConfigurations()) {
+            if (!faceSensorConfigurations.hasSensorConfigurations() && !isSenseEnabled()) {
                 Slog.d(TAG, "No face sensors to register.");
                 return;
             }
@@ -673,10 +677,17 @@ public class FaceService extends SystemService {
         private List<ServiceProvider> getProviders(
                 FaceSensorConfigurations faceSensorConfigurations) {
             final List<ServiceProvider> providers = new ArrayList<>();
-            final Pair<String, SensorProps[]> filteredSensorProps = filterAvailableHalInstances(
-                            faceSensorConfigurations);
-            providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
-                    faceSensorConfigurations.getResetLockoutRequiresChallenge()));
+            if (faceSensorConfigurations.hasSensorConfigurations()) {
+                final Pair<String, SensorProps[]> filteredSensorProps = filterAvailableHalInstances(
+                        faceSensorConfigurations);
+                providers.add(mFaceProviderFunction.getFaceProvider(filteredSensorProps,
+                        faceSensorConfigurations.getResetLockoutRequiresChallenge()));
+            } else if (isSenseEnabled()) {
+                Slog.i(TAG, "Registering ParanoidSense face provider");
+                providers.add(new SenseProvider(getContext(), mBiometricStateCallback,
+                        mAuthenticationStateListeners, mLockoutResetDispatcher,
+                        mBiometricContext));
+            }
             return providers;
         }
 
@@ -764,6 +775,7 @@ public class FaceService extends SystemService {
         mLockPatternUtils = new LockPatternUtils(context);
         mBiometricStateCallback = new BiometricStateCallback<>(UserManager.get(context));
         mAuthenticationStateListeners = new AuthenticationStateListeners();
+        mBiometricContext = biometricContext;
         mRegistry = new FaceServiceRegistry(mServiceWrapper, biometricServiceSupplier);
         mRegistry.addAllRegisteredCallback(new IFaceAuthenticatorsRegisteredCallback.Stub() {
             @Override
@@ -810,6 +822,13 @@ public class FaceService extends SystemService {
     public static native void releaseSurfaceHandle(@NonNull NativeHandle handle);
 
     /**
+     * Returns true when ParanoidSense face unlock is enabled via {@code ro.face.sense_service}.
+     */
+    public static boolean isSenseEnabled() {
+        return SystemProperties.getBoolean("ro.face.sense_service", false);
+    }
+
+    /**
      * Get all face hal instances declared in manifest
      * @return instance names
      */
@@ -817,10 +836,12 @@ public class FaceService extends SystemService {
         String[] a = ServiceManager.getDeclaredInstances(IFace.DESCRIPTOR);
         Slog.i(TAG, "Before:getDeclaredInstances: IFace instance found, a.length="
                 + a.length);
-        if (!ArrayUtils.contains(a, "virtual")) {
-            // Now, the virtual hal is registered with IVirtualHal interface and it is also
-            //   moved from vendor to system_ext partition without a device manifest. So
-            //   if the old vhal is not declared, add here.
+        if (!ArrayUtils.contains(a, "virtual")
+                && ServiceManager.checkService(
+                        FaceSensorConfigurations.remapFqName(IFace.DESCRIPTOR + "/virtual"))
+                        != null) {
+            // Only expose the virtual hal when it is actually registered; otherwise
+            // FaceSensorConfigurations.getIFace() loops forever in waitForService().
             a = ArrayUtils.appendElement(String.class, a, "virtual");
         }
         Slog.i(TAG, "After:getDeclaredInstances: a.length=" + a.length);
@@ -850,11 +871,10 @@ public class FaceService extends SystemService {
             final long identity = Binder.clearCallingIdentity();
             try {
                 final Pair<Integer, ServiceProvider> provider = mRegistry.getSingleProvider();
-                if (provider != null) {
-                    FaceProvider faceProvider = (FaceProvider) provider.second;
+                if (provider != null && provider.second instanceof FaceProvider faceProvider) {
                     faceProvider.sendFaceReEnrollNotification();
                 } else {
-                    Slog.w(TAG, "Null provider for notification");
+                    Slog.w(TAG, "Null or non-HAL provider for notification");
                 }
             } finally {
                 Binder.restoreCallingIdentity(identity);

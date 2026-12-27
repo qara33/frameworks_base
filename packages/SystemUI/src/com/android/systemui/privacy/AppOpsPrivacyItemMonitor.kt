@@ -23,8 +23,10 @@ import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.PermissionChecker
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.UserInfo
+import android.os.SystemProperties
 import android.os.UserHandle
 import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
@@ -135,6 +137,11 @@ constructor(
                         return
                     }
                     if (code in OPS_LOCATION && !locationAvailable) {
+                        return
+                    }
+                    // Hide incoming chip from system ParanoidSense caller package
+                    if (packageName == "co.aospa.sense" && code == AppOpsManager.OP_CAMERA
+                            && isSenseFaceServiceActive(uid)) {
                         return
                     }
                     if (
@@ -393,8 +400,29 @@ constructor(
                 AppOpsManager.OP_RECORD_AUDIO -> PrivacyType.TYPE_MICROPHONE
                 else -> return null
             }
+        // Hide incoming chip from system ParanoidSense caller package
+        if (appOpItem.packageName == "co.aospa.sense" && appOpItem.code == AppOpsManager.OP_CAMERA
+                && isSenseFaceServiceActive(appOpItem.uid)) {
+            return null
+        }
         val app = PrivacyApplication(appOpItem.packageName, appOpItem.uid)
         return PrivacyItem(type, app, appOpItem.timeStartedElapsed, appOpItem.isDisabled)
+    }
+
+    private fun isSenseFaceServiceActive(uid: Int): Boolean {
+        if (!SystemProperties.getBoolean("ro.face.sense_service", false)) {
+            return false
+        }
+        return try {
+            val ai = packageManager.getApplicationInfoAsUser(
+                "co.aospa.sense",
+                0,
+                UserHandle.getUserId(uid),
+            )
+            (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
     }
 
     private fun onCurrentProfilesChanged() {

@@ -31,6 +31,15 @@ filegroup {
 }
 
 filegroup {
+    name: "services.core-sense-aidl",
+    srcs: [
+        "java/vendor/aospa/biometrics/face/ISenseService.aidl",
+        "java/vendor/aospa/biometrics/face/ISenseServiceReceiver.aidl",
+    ],
+    path: "java",
+}
+
+filegroup {
     name: "services.core-aidl-sources",
     srcs: [
         ":dumpstate_aidl",
@@ -38,6 +47,7 @@ filegroup {
         ":gsiservice_aidl",
         ":installd_aidl",
         ":mmd_aidl",
+        ":services.core-sense-aidl",
         ":storaged_aidl",
         ":vold_aidl",
     ],
