@@ -39,6 +39,7 @@ class AxDynamicBarSettings @Inject constructor(
         const val KEY_ISLAND_X_OFFSET_DP = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_X_OFFSET_DP
         const val KEY_ISLAND_GAP_DP = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_GAP_DP
         const val KEY_ISLAND_SCALE = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_SCALE
+        const val KEY_ISLAND_WIDTH_OFFSET_DP = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_WIDTH_OFFSET_DP
         const val KEY_ISLAND_STYLE = Settings.Secure.AX_DYNAMIC_BAR_ISLAND_STYLE
         const val KEY_CARD_STYLE = Settings.Secure.AX_DYNAMIC_BAR_CARD_STYLE
         const val KEY_LYRICS = Settings.Secure.AX_DYNAMIC_BAR_LYRICS
@@ -90,6 +91,9 @@ class AxDynamicBarSettings @Inject constructor(
 
     private val _islandScale = MutableStateFlow(0)
     val islandScale: StateFlow<Int> = _islandScale.asStateFlow()
+
+    private val _islandWidthOffsetDp = MutableStateFlow(0)
+    val islandWidthOffsetDp: StateFlow<Int> = _islandWidthOffsetDp.asStateFlow()
 
     private val _islandStyle = MutableStateFlow(0)
     val islandStyle: StateFlow<Int> = _islandStyle.asStateFlow()
@@ -230,6 +234,12 @@ class AxDynamicBarSettings @Inject constructor(
             UserHandle.USER_ALL,
         )
         secureSettings.registerContentObserverForUserSync(
+            KEY_ISLAND_WIDTH_OFFSET_DP,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserSync(
             KEY_ISLAND_STYLE,
             false,
             settingsObserver,
@@ -305,6 +315,9 @@ class AxDynamicBarSettings @Inject constructor(
         _islandScale.value =
             secureSettings.getIntForUser(KEY_ISLAND_SCALE, 0, UserHandle.USER_CURRENT)
                 .coerceIn(-25, 30)
+        _islandWidthOffsetDp.value =
+            secureSettings.getIntForUser(KEY_ISLAND_WIDTH_OFFSET_DP, 0, UserHandle.USER_CURRENT)
+                .coerceIn(-12, 24)
         _islandStyle.value =
             secureSettings.getIntForUser(KEY_ISLAND_STYLE, 0, UserHandle.USER_CURRENT)
                 .coerceIn(0, 1)

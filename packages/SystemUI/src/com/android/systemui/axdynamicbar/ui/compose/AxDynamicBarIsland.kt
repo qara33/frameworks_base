@@ -156,6 +156,7 @@ fun AxDynamicBarIslandHost(viewModel: AxDynamicBarChipViewModel) {
     val islandXOffsetDp by viewModel.islandXOffsetDp.collectAsStateWithLifecycle()
     val islandGapDp by viewModel.islandGapDp.collectAsStateWithLifecycle()
     val islandScale by viewModel.islandScale.collectAsStateWithLifecycle()
+    val islandWidthOffsetDp by viewModel.islandWidthOffsetDp.collectAsStateWithLifecycle()
     val active = hole != null
     DisposableEffect(active) {
         viewModel.setIslandActive(active)
@@ -174,6 +175,7 @@ fun AxDynamicBarIslandHost(viewModel: AxDynamicBarChipViewModel) {
         islandXOffsetDp,
         islandGapDp,
         islandScale,
+        islandWidthOffsetDp,
     ) {
         viewModel.setIslandMorphEstimate(
             islandEstimate(
@@ -184,6 +186,7 @@ fun AxDynamicBarIslandHost(viewModel: AxDynamicBarChipViewModel) {
                 islandXOffsetDp,
                 islandGapDp,
                 zoom,
+                islandWidthOffsetDp,
             )
         )
         onDispose { viewModel.setIslandMorphEstimate(null) }
@@ -216,13 +219,15 @@ private fun islandEstimate(
     xOffsetDp: Int = 0,
     overrideGapDp: Int = 0,
     scale: Float = 1f,
+    widthOffsetDp: Int = 0,
 ): Rect =
     with(density) {
         val height = (islandTargetHeight(hole, density, overrideHeightDp).toPx() * scale).toInt()
         val gap =
             if (overrideGapDp > 0) overrideGapDp.dp.coerceIn(20.dp, 80.dp)
             else (hole.width().toDp() + IslandLensPadding * 2).coerceAtLeast(IslandMinGap)
-        val width = ((gap + IslandEstimateSide * 2).toPx() * scale).toInt()
+        val width = ((gap + IslandEstimateSide * 2 + widthOffsetDp.dp).coerceAtLeast(gap)
+            .toPx() * scale).toInt()
         val left = (hole.centerX() + xOffsetDp.dp.toPx() - width / 2f).toInt()
         val top = (islandLensCenterY(hole) + yOffsetDp.dp.toPx() - height / 2f)
             .toInt()
@@ -250,6 +255,7 @@ internal fun IslandPill(
     overrideHeightDp: Int = 0,
     downloadCount: Int = 1,
     overrideGapDp: Int = 0,
+    overrideWidthOffsetDp: Int = 0,
 ) {
     val view = LocalView.current
     val density = LocalDensity.current
@@ -258,9 +264,13 @@ internal fun IslandPill(
         else (with(density) { hole.width().toDp() } + IslandLensPadding * 2).coerceAtLeast(IslandMinGap)
     val height = islandTargetHeight(hole, density, overrideHeightDp)
     val accent = toneFor(event).tint
+    val sideMaxWidth = (IslandSideMaxWidth + (overrideWidthOffsetDp / 2f).dp.coerceAtLeast(0.dp))
+        .coerceAtMost(68.dp)
 
     CameraSplitRow(
         gap = gap,
+        sideMaxWidth = sideMaxWidth,
+        widthOffsetDp = overrideWidthOffsetDp,
         modifier = Modifier
             .onGloballyPositioned { onPositioned(it.boundsOnScreen(view)) }
             .onSizeChanged { onWidth(it.width) }
@@ -744,6 +754,8 @@ private fun IslandTeamBadge(name: String, icon: android.graphics.drawable.Drawab
 @Composable
 private fun CameraSplitRow(
     gap: Dp,
+    sideMaxWidth: Dp,
+    widthOffsetDp: Int = 0,
     modifier: Modifier,
     leading: @Composable () -> Unit,
     trailing: @Composable () -> Unit,
@@ -756,13 +768,15 @@ private fun CameraSplitRow(
         modifier = modifier,
     ) { (leadingItems, trailingItems), constraints ->
         val gapPx = gap.roundToPx()
-        val sideMax = IslandSideMaxWidth.roundToPx()
+        val sideMax = sideMaxWidth.roundToPx()
             .coerceAtMost(((constraints.maxWidth - gapPx) / 2).coerceAtLeast(0))
         val side = Constraints(maxWidth = sideMax, maxHeight = constraints.maxHeight)
         val start = leadingItems.first().measure(side)
         val end = trailingItems.first().measure(side)
         val sideWidth = maxOf(start.width, end.width, IslandSpacing.roundToPx())
-        val width = (sideWidth * 2 + gapPx).coerceIn(constraints.minWidth, constraints.maxWidth)
+        val widthDeltaPx = widthOffsetDp.dp.roundToPx()
+        val width = (sideWidth * 2 + gapPx + widthDeltaPx)
+            .coerceIn(maxOf(constraints.minWidth, gapPx), constraints.maxWidth)
         val height = constraints.minHeight.coerceAtLeast(maxOf(start.height, end.height))
         layout(width, height) {
             start.placeRelative(0, (height - start.height) / 2)

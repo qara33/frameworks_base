@@ -14657,6 +14657,14 @@ public final class Settings {
                 "ax_dynamic_bar_island_scale";
 
         /**
+         * Dynamic Bar collapsed island horizontal width offset in dp (-12 to +24, 0 = auto).
+         * @hide
+         */
+        @Readable
+        public static final String AX_DYNAMIC_BAR_ISLAND_WIDTH_OFFSET_DP =
+                "ax_dynamic_bar_island_width_offset_dp";
+
+        /**
          * Dynamic Bar center island style (0 = capsule pill, 1 = lens ring)
          * @hide
          */

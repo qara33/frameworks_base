@@ -312,6 +312,7 @@ fun AxDynamicBarChip(
                         } else {
                             val islandHeightDp by viewModel.islandHeightDp.collectAsStateWithLifecycle()
                             val islandGapDp by viewModel.islandGapDp.collectAsStateWithLifecycle()
+                            val islandWidthOffsetDp by viewModel.islandWidthOffsetDp.collectAsStateWithLifecycle()
                             val islandStyle by viewModel.islandStyle.collectAsStateWithLifecycle()
                             val downloadCount = chipState.allEvents.count { it.isDownloadProgress() }
                             if (islandStyle == 1) {
@@ -339,6 +340,7 @@ fun AxDynamicBarChip(
                                     overrideHeightDp = islandHeightDp,
                                     downloadCount = downloadCount,
                                     overrideGapDp = islandGapDp,
+                                    overrideWidthOffsetDp = islandWidthOffsetDp,
                                 )
                             }
                         }
