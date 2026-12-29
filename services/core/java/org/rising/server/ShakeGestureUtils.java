@@ -53,15 +53,16 @@ public class ShakeGestureUtils implements SensorEventListener2 {
     private static final String TAG = "ShakeGestureUtils";
 
     // Sampling rates & FIFO batching
-    private static final int CHOP_SAMPLING_PERIOD_US = 40_000;     // 25 Hz (cleanly resolves chops)
-    private static final int SLEEP_BATCH_LATENCY_US = 10_000_000;  // 10 s FIFO batch (0 AP wakes)
+    private static final int CHOP_SAMPLING_PERIOD_US = 20_000;      // 50 Hz sleep FIFO batch
+    private static final int CHOP_LIVE_SAMPLING_PERIOD_US = 20_000; // 50 Hz active/probe
+    private static final int SLEEP_BATCH_LATENCY_US = 10_000_000;   // 10 s FIFO batch (0 AP wakes)
     private static final int MIN_FIFO_FOR_SLEEP_BATCH = 256;
 
     // Sleep probe & battery backoff limits
     private static final long PROBE_WINDOW_MS = 4_000L;
     private static final long PROBE_WAKE_LOCK_TIMEOUT_MS = 4_500L;
-    private static final long FLUSH_FALLBACK_DELAY_MS = 500L;
-    private static final long NORMAL_REARM_DELAY_MS = 1_500L;
+    private static final long FLUSH_FALLBACK_DELAY_MS = 120L;
+    private static final long NORMAL_REARM_DELAY_MS = 300L;
     private static final long BACKOFF_REARM_DELAY_MS = 5_000L;
     // 8 empty wakes * (4s probe + 1.5s rearm) = 44s, so the window must exceed 44s
     // or the backoff counter resets before MAX_EMPTY_TRIGGERS can ever be reached.
@@ -297,7 +298,8 @@ public class ShakeGestureUtils implements SensorEventListener2 {
                 unregisterAccelLocked();
                 return;
             }
-            int periodUs = mChopChopMode ? CHOP_SAMPLING_PERIOD_US : SensorManager.SENSOR_DELAY_UI;
+            int periodUs = mChopChopMode
+                    ? CHOP_LIVE_SAMPLING_PERIOD_US : SensorManager.SENSOR_DELAY_UI;
             ensureAccelRegisteredLocked(periodUs, 0, false);
             return;
         }
@@ -306,7 +308,8 @@ public class ShakeGestureUtils implements SensorEventListener2 {
         if (mInteractive) {
             disarmTriggerLocked();
             stopProbeLocked(true);
-            int periodUs = mChopChopMode ? CHOP_SAMPLING_PERIOD_US : SensorManager.SENSOR_DELAY_UI;
+            int periodUs = mChopChopMode
+                    ? CHOP_LIVE_SAMPLING_PERIOD_US : SensorManager.SENSOR_DELAY_UI;
             ensureAccelRegisteredLocked(periodUs, 0, false);
             return;
         }
@@ -462,7 +465,7 @@ public class ShakeGestureUtils implements SensorEventListener2 {
                 }
             } else {
                 mWaitingFlush = false;
-                ensureAccelRegisteredLocked(CHOP_SAMPLING_PERIOD_US, 0, false);
+                ensureAccelRegisteredLocked(CHOP_LIVE_SAMPLING_PERIOD_US, 0, false);
             }
 
             mHandler.removeCallbacks(mProbeTimeoutRunnable);
@@ -474,7 +477,7 @@ public class ShakeGestureUtils implements SensorEventListener2 {
         if (!mProbing || mInteractive || !mChopChopMode || mListeners.isEmpty()) {
             return;
         }
-        ensureAccelRegisteredLocked(CHOP_SAMPLING_PERIOD_US, 0, false);
+        ensureAccelRegisteredLocked(CHOP_LIVE_SAMPLING_PERIOD_US, 0, false);
     }
 
     private void finishProbeLocked(boolean releaseWakeLock) {
@@ -639,10 +642,12 @@ public class ShakeGestureUtils implements SensorEventListener2 {
             }
             if (!mHasGravity || eventMs < mLastEventMs || (eventMs - mLastEventMs) > MAX_SAMPLE_GAP_MS) {
                 float initMag = (float) Math.sqrt(x * x + y * y + z * z);
-                // Avoid locking gravity baseline onto a mid-chop peak right after wake-up.
+                // Avoid locking gravity baseline onto a mid-chop peak right after wake-up;
+                // seeding mGravityX from an accelerating sample cancels part of linearX and
+                // forces the user to shake much harder during screen-off probes.
                 if (mGravityInitSamples < 4
                         && Math.abs(initMag - SensorManager.GRAVITY_EARTH) > 3.0f) {
-                    mGravityX = (initMag > 0.1f) ? (x * SensorManager.GRAVITY_EARTH / initMag) : 0f;
+                    mGravityX = 0f;
                     mGravityInitSamples++;
                 } else {
                     mGravityX = x;
