@@ -502,6 +502,7 @@ import com.android.server.DisplayThread;
 import com.android.server.IoThread;
 import com.android.server.LocalManagerRegistry;
 import com.android.server.LocalServices;
+import com.android.server.spoof.AxSpoofManagerInternal;
 import com.android.server.LockGuard;
 import com.android.server.PackageWatchdog;
 import com.android.server.ServiceThread;
@@ -21238,5 +21239,61 @@ public class ActivityManagerService extends IActivityManager.Stub
         UUID errorId = mTraceErrorLogger.getOrCreateErrorId(anrId);
         mAnrWarningController.notifyAnrWarning(
                 uid, anrId, errorId, anrType, consumedTimeMs, timeoutMs, description);
+    }
+
+    private AxSpoofManagerInternal getAxSpoofManager() {
+        return LocalServices.getService(AxSpoofManagerInternal.class);
+    }
+
+    private boolean isSpoofCallerAllowed(int callingUid, String... allowedPackages) {
+        if (UserHandle.getAppId(callingUid) == Process.SYSTEM_UID) {
+            return true;
+        }
+        if (mPackageManagerInt == null || mContext == null) {
+            return false;
+        }
+        final String[] pkgs = mContext.getPackageManager().getPackagesForUid(callingUid);
+        if (pkgs == null) {
+            return false;
+        }
+        for (String pkg : pkgs) {
+            for (String allowed : allowedPackages) {
+                if (allowed.equals(pkg)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public String getSpoofPifConfig() {
+        if (!isSpoofCallerAllowed(Binder.getCallingUid(),
+                "com.google.android.gms", "com.android.vending")) {
+            return null;
+        }
+        final AxSpoofManagerInternal service = getAxSpoofManager();
+        return service != null ? service.getPifConfig() : null;
+    }
+
+    @Override
+    public String getSpoofPifSpoofPhotos() {
+        if (!isSpoofCallerAllowed(Binder.getCallingUid(), "com.google.android.apps.photos")) {
+            return null;
+        }
+        final AxSpoofManagerInternal service = getAxSpoofManager();
+        return service != null ? service.getPifSpoofPhotos() : null;
+    }
+
+    @Override
+    public String getSpoofGamePropsConfig() {
+        final AxSpoofManagerInternal service = getAxSpoofManager();
+        return service != null ? service.getGamePropsConfig() : null;
+    }
+
+    @Override
+    public IBinder getSpoofAttestationProcessor() {
+        return android.security.trickystore.CertProcessorService.getForCaller(
+                Binder.getCallingUid());
     }
 }
