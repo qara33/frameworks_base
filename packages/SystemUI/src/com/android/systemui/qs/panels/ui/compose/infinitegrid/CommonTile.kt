@@ -170,7 +170,8 @@ fun ClassicTileContent(
                     fallbackColor = animatedColor,
                     tintColor = AxBlurSurfaceDefaults.tintColor(animatedColor),
                     cornerRadius =
-                        if (iconShapeKey == QSTileIconShapes.DEFAULT_KEY) Dp.Unspecified else 0.dp,
+                        if (iconShapeKey == QSTileIconShapes.DEFAULT_KEY) Dp.Unspecified
+                        else CommonTileDefaults.TileHeight / 2,
                     highlight = null,
                     highlightWidth = 0.dp,
                 )

@@ -5,6 +5,8 @@
 
 package com.android.systemui.common.ui
 
+import android.app.ActivityManager
+import android.app.UserSwitchObserver
 import android.content.Context
 import android.content.res.Configuration
 import android.database.ContentObserver
@@ -19,8 +21,10 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.CrossWindowBlurListeners
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -33,6 +37,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.util.LinkedHashMap
+import java.util.function.Consumer
+import kotlin.math.roundToInt
 
 /**
  * Shared glass rim helper for SystemUI surfaces (QS, brightness, notifications,
@@ -50,6 +57,8 @@ object GlassRim {
     private var enabledValue = true
     @Volatile
     private var axBlurEnabledValue = false
+    @Volatile
+    private var crossWindowBlurEnabledValue = false
     private val enabledState = mutableStateOf(true)
     private val axBlurEnabledState = mutableStateOf(false)
 
@@ -58,12 +67,55 @@ object GlassRim {
         style = Paint.Style.STROKE
     }
     private val scratchPath = Path()
+    private val scratchBgPath = Path()
+    private val scratchRingerPath = Path()
+    private val scratchUnionPath = Path()
     private val scratchRect = RectF()
+    private val scratchBgRect = RectF()
+    private val scratchRingerRect = RectF()
     private val scratchRadii = FloatArray(8)
-    private var cachedTop = Float.NaN
-    private var cachedBottom = Float.NaN
-    private var cachedDark = false
-    private var cachedShader: LinearGradient? = null
+    private val scratchBgRadii = FloatArray(8)
+    private val scratchRingerRadii = FloatArray(8)
+    private val shaderCache =
+        object : LinkedHashMap<Long, LinearGradient>(16, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<Long, LinearGradient>?
+            ): Boolean = size > 16
+        }
+
+    private const val KEY_SYSTEM_BLUR_RADIUS_PCT = "system_blur_radius_pct"
+
+    private fun updateAxBlurState(
+        settingEnabled: Boolean,
+        crossWindowEnabled: Boolean,
+        blurRadiusPct: Float,
+    ) {
+        val effective = settingEnabled && crossWindowEnabled && blurRadiusPct > 0f
+        axBlurEnabledValue = effective
+        axBlurEnabledState.value = effective
+    }
+
+    private fun readCrossWindowBlurEnabled(): Boolean =
+        CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED &&
+            ActivityManager.isHighEndGfx() &&
+            !SystemProperties.getBoolean("persist.sysui.disableBlur", false) &&
+            try {
+                CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled
+            } catch (_: RuntimeException) {
+                false
+            }
+
+    private fun readBlurRadiusPct(context: Context): Float =
+        try {
+            Settings.Secure.getFloatForUser(
+                context.contentResolver,
+                KEY_SYSTEM_BLUR_RADIUS_PCT,
+                100f,
+                UserHandle.USER_CURRENT,
+            )
+        } catch (_: Throwable) {
+            100f
+        }
 
     private fun readSetting(context: Context): Boolean =
         try {
@@ -95,21 +147,24 @@ object GlassRim {
             if (initialized) return
             val appContext = context.applicationContext ?: context
             val initialEnabled = readSetting(appContext)
-            val initialAxBlur = readAxBlurSetting(appContext)
+            val initialAxBlurSetting = readAxBlurSetting(appContext)
+            val initialBlurRadiusPct = readBlurRadiusPct(appContext)
+            val initialCrossWindow = readCrossWindowBlurEnabled()
             enabledValue = initialEnabled
-            axBlurEnabledValue = initialAxBlur
+            crossWindowBlurEnabledValue = initialCrossWindow
             enabledState.value = initialEnabled
-            axBlurEnabledState.value = initialAxBlur
+            updateAxBlurState(initialAxBlurSetting, initialCrossWindow, initialBlurRadiusPct)
             try {
+                val mainHandler = Handler(Looper.getMainLooper())
                 val observer =
-                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    object : ContentObserver(mainHandler) {
                         override fun onChange(selfChange: Boolean) {
                             val enabled = readSetting(appContext)
                             val axBlur = readAxBlurSetting(appContext)
+                            val radiusPct = readBlurRadiusPct(appContext)
                             enabledValue = enabled
-                            axBlurEnabledValue = axBlur
                             enabledState.value = enabled
-                            axBlurEnabledState.value = axBlur
+                            updateAxBlurState(axBlur, crossWindowBlurEnabledValue, radiusPct)
                         }
                     }
                 appContext.contentResolver.registerContentObserver(
@@ -123,6 +178,43 @@ object GlassRim {
                     false,
                     observer,
                     UserHandle.USER_ALL,
+                )
+                appContext.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(KEY_SYSTEM_BLUR_RADIUS_PCT),
+                    false,
+                    observer,
+                    UserHandle.USER_ALL,
+                )
+                if (CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED &&
+                    ActivityManager.isHighEndGfx() &&
+                    !SystemProperties.getBoolean("persist.sysui.disableBlur", false)
+                ) {
+                    CrossWindowBlurListeners.getInstance().addListener(
+                        appContext.mainExecutor,
+                        Consumer { blurEnabled ->
+                            crossWindowBlurEnabledValue = blurEnabled
+                            updateAxBlurState(
+                                readAxBlurSetting(appContext),
+                                blurEnabled,
+                                readBlurRadiusPct(appContext),
+                            )
+                        },
+                    )
+                }
+                ActivityManager.getService().registerUserSwitchObserver(
+                    object : UserSwitchObserver() {
+                        override fun onUserSwitchComplete(newUserId: Int) {
+                            mainHandler.post {
+                                val enabled = readSetting(appContext)
+                                val axBlur = readAxBlurSetting(appContext)
+                                val radiusPct = readBlurRadiusPct(appContext)
+                                enabledValue = enabled
+                                enabledState.value = enabled
+                                updateAxBlurState(axBlur, crossWindowBlurEnabledValue, radiusPct)
+                            }
+                        }
+                    },
+                    "GlassRim",
                 )
             } catch (_: Throwable) {
                 // Safe fallback in unit tests or restricted contexts.
@@ -200,6 +292,27 @@ object GlassRim {
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
 
+    private fun getVerticalShader(top: Float, bottom: Float, dark: Boolean): LinearGradient {
+        val tInt = top.roundToInt()
+        val bInt = bottom.roundToInt()
+        val key = ((tInt.toLong() and 0xFFFFFFL) shl 25) or
+            ((bInt.toLong() and 0xFFFFFFL) shl 1) or
+            (if (dark) 1L else 0L)
+        shaderCache[key]?.let { return it }
+        val colors =
+            if (dark) {
+                intArrayOf(0x4DFFFFFF, 0x0FFFFFFF, 0x24FFFFFF)
+            } else {
+                intArrayOf(0x8CFFFFFF.toInt(), 0x0D000000, 0x1A000000)
+            }
+        return LinearGradient(
+            0f, tInt.toFloat(), 0f, bInt.toFloat(),
+            colors,
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP,
+        ).also { shaderCache[key] = it }
+    }
+
     /**
      * Draws a crisp 0.75 dp specular rounded-rect rim on a Canvas (UI thread only).
      * When [skipTopEdge] is true, leaves the top edge open so a stacked pill (such as
@@ -227,31 +340,8 @@ object GlassRim {
         val b = bottom - inset
         if (r <= l || b <= t) return
 
-        val shader =
-            if (cachedShader != null && cachedTop == t && cachedBottom == b && cachedDark == dark) {
-                cachedShader
-            } else {
-                val colors =
-                    if (dark) {
-                        intArrayOf(0x4DFFFFFF, 0x0FFFFFFF, 0x24FFFFFF)
-                    } else {
-                        intArrayOf(0x8CFFFFFF.toInt(), 0x0D000000, 0x1A000000)
-                    }
-                val s = LinearGradient(
-                    0f, t, 0f, b,
-                    colors,
-                    floatArrayOf(0f, 0.42f, 1f),
-                    Shader.TileMode.CLAMP,
-                )
-                cachedTop = t
-                cachedBottom = b
-                cachedDark = dark
-                cachedShader = s
-                s
-            }
-
         scratchPaint.strokeWidth = strokeWidth
-        scratchPaint.shader = shader
+        scratchPaint.shader = getVerticalShader(t, b, dark)
         scratchRect.set(l, t, r, b)
         for (idx in 0 until 8) {
             scratchRadii[idx] = (radii[idx] - inset).coerceAtLeast(0f)
@@ -275,6 +365,73 @@ object GlassRim {
             scratchPath.addRoundRect(scratchRect, scratchRadii, Path.Direction.CW)
         }
         canvas.drawPath(scratchPath, scratchPaint)
+    }
+
+    /**
+     * Draws a single continuous 0.75 dp specular rim around the outer silhouette formed
+     * by the union of the volume dialog panel and its attached ringer drawer (UI thread only).
+     */
+    @JvmStatic
+    fun drawUnionRoundedRim(
+        canvas: Canvas,
+        bgLeft: Float,
+        bgTop: Float,
+        bgRight: Float,
+        bgBottom: Float,
+        bgRadii: FloatArray,
+        hasRinger: Boolean,
+        ringerLeft: Float,
+        ringerTop: Float,
+        ringerRight: Float,
+        ringerBottom: Float,
+        ringerRadii: FloatArray,
+        dark: Boolean,
+        density: Float,
+    ) {
+        if (bgRight <= bgLeft || bgBottom <= bgTop || bgRadii.size < 8) return
+        if (!hasRinger || ringerRight <= ringerLeft || ringerBottom <= ringerTop || ringerRadii.size < 8) {
+            drawRoundedRim(canvas, bgLeft, bgTop, bgRight, bgBottom, bgRadii, dark, density)
+            return
+        }
+        val strokeWidth = 0.75f * density
+        val inset = strokeWidth * 0.5f
+
+        val coversFullTopEdge =
+            ringerLeft <= bgLeft &&
+                ringerRight >= bgRight &&
+                ringerTop <= bgTop &&
+                ringerBottom >= bgTop
+
+        val bl = bgLeft + inset
+        val bt = if (coversFullTopEdge) bgTop else bgTop + inset
+        val br = bgRight - inset
+        val bb = bgBottom - inset
+        val rl = ringerLeft + inset
+        val rt = ringerTop + inset
+        val rr = ringerRight - inset
+        val rb = ringerBottom - inset
+        if (br <= bl || bb <= bt || rr <= rl || rb <= rt) return
+
+        for (idx in 0 until 8) {
+            scratchBgRadii[idx] = (bgRadii[idx] - inset).coerceAtLeast(0f)
+            scratchRingerRadii[idx] = (ringerRadii[idx] - inset).coerceAtLeast(0f)
+        }
+        scratchBgRect.set(bl, bt, br, bb)
+        scratchRingerRect.set(rl, rt, rr, rb)
+        scratchBgPath.reset()
+        scratchBgPath.addRoundRect(scratchBgRect, scratchBgRadii, Path.Direction.CW)
+        scratchRingerPath.reset()
+        scratchRingerPath.addRoundRect(scratchRingerRect, scratchRingerRadii, Path.Direction.CW)
+        scratchUnionPath.reset()
+        if (!scratchUnionPath.op(scratchBgPath, scratchRingerPath, Path.Op.UNION)) {
+            scratchUnionPath.set(scratchBgPath)
+        }
+
+        val unionTop = minOf(bt, rt)
+        val unionBottom = maxOf(bb, rb)
+        scratchPaint.strokeWidth = strokeWidth
+        scratchPaint.shader = getVerticalShader(unionTop, unionBottom, dark)
+        canvas.drawPath(scratchUnionPath, scratchPaint)
     }
 
     /**

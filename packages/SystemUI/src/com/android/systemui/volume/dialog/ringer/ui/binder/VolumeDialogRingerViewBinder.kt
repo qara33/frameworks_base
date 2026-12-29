@@ -18,6 +18,9 @@ package com.android.systemui.volume.dialog.ringer.ui.binder
 
 import android.animation.ArgbEvaluator
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
@@ -27,6 +30,7 @@ import android.os.Binder
 import android.view.LayoutInflater
 import android.view.SurfaceControl
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.ImageButton
 import androidx.annotation.LayoutRes
 import androidx.compose.ui.util.fastForEachIndexed
@@ -115,6 +119,7 @@ constructor(
         val volumeDialogBackgroundView = view.requireViewById<View>(R.id.volume_dialog_background)
         val ringerBackgroundView = view.requireViewById<View>(R.id.ringer_buttons_background)
         val drawerContainer = view.requireViewById<MotionLayout>(R.id.volume_ringer_drawer)
+        val glassRimView = view.findViewById<View>(R.id.volume_dialog_glass_rim)
 
         val unselectedButtonUiModel = RingerButtonUiModel.getUnselectedButton(view.context)
         val selectedButtonUiModel = RingerButtonUiModel.getSelectedButton(view.context)
@@ -126,33 +131,15 @@ constructor(
             view.context.resources.getDimensionPixelSize(
                 R.dimen.volume_dialog_background_corner_radius
             )
-        volumeDialogBackgroundView.foreground =
-            GlassRim.RimDrawable.withCornerRadii(
-                context = view.context,
-                cornerRadiiProvider = { out ->
-                    volumeDialogBackgroundView.readCornerRadii(
-                        volumeDialogBgFullRadius.toFloat(),
-                        out,
-                    )
-                },
-                skipTopEdgeProvider = { radii ->
-                    viewModel.isVolumeDialogVertical &&
-                        radii[0] == 0f &&
-                        radii[1] == 0f &&
-                        radii[2] == 0f &&
-                        radii[3] == 0f
-                },
+        if (glassRimView != null) {
+            bindUnifiedGlassRim(
+                rimView = glassRimView,
+                bgView = volumeDialogBackgroundView,
+                drawerContainer = drawerContainer,
+                ringerBgView = ringerBackgroundView,
+                fallbackRadius = volumeDialogBgFullRadius.toFloat(),
             )
-        ringerBackgroundView.foreground =
-            GlassRim.RimDrawable.withCornerRadii(
-                context = view.context,
-                cornerRadiiProvider = { out ->
-                    ringerBackgroundView.readCornerRadii(
-                        volumeDialogBgFullRadius.toFloat(),
-                        out,
-                    )
-                },
-            )
+        }
         val bottomDefaultRadius = volumeDialogBgFullRadius.toFloat()
         val bottomCornerRadii =
             floatArrayOf(
@@ -236,7 +223,6 @@ constructor(
                             (volumeDialogBackgroundView.background as GradientDrawable)
                                 .cornerRadii = bottomCornerRadii
                         }
-                        volumeDialogBackgroundView.foreground?.invalidateSelf()
                         when (uiModel.drawerState) {
                             is RingerDrawerState.Initial -> {
                                 drawerContainer.animateAndBindDrawerButtons(
@@ -324,7 +310,6 @@ constructor(
                                 )
                                 ringerBackgroundView.background =
                                     ringerBackgroundView.background.mutate()
-                                ringerBackgroundView.foreground?.invalidateSelf()
                             }
                         }
                     }
@@ -347,7 +332,6 @@ constructor(
                                 )
                             }
                         }
-                        volumeDialogBackgroundView.foreground?.invalidateSelf()
                     }
                 }
             }
@@ -596,7 +580,161 @@ constructor(
             (background as GradientDrawable).cornerRadius = radius
         }
         background.invalidateSelf()
-        foreground?.invalidateSelf()
+    }
+
+    private fun bindUnifiedGlassRim(
+        rimView: View,
+        bgView: View,
+        drawerContainer: View,
+        ringerBgView: View,
+        fallbackRadius: Float,
+    ) {
+        if (rimView.tag == "unified_glass_rim_bound") return
+        rimView.tag = "unified_glass_rim_bound"
+        val rimLoc = IntArray(2)
+        val bgLoc = IntArray(2)
+        val ringerLoc = IntArray(2)
+        val bgRadii = FloatArray(8)
+        val ringerRadii = FloatArray(8)
+        val nextBgRadii = FloatArray(8)
+        val nextRingerRadii = FloatArray(8)
+        var bgL = 0f
+        var bgT = 0f
+        var bgR = 0f
+        var bgB = 0f
+        var hasRinger = false
+        var rL = 0f
+        var rT = 0f
+        var rR = 0f
+        var rB = 0f
+        var lastEnabled = false
+        var lastDark = false
+
+        val drawable =
+            object : Drawable() {
+                override fun draw(canvas: Canvas) {
+                    if (!GlassRim.isEnabled(rimView.context)) return
+                    if (bgR <= bgL || bgB <= bgT) return
+                    GlassRim.drawUnionRoundedRim(
+                        canvas = canvas,
+                        bgLeft = bgL,
+                        bgTop = bgT,
+                        bgRight = bgR,
+                        bgBottom = bgB,
+                        bgRadii = bgRadii,
+                        hasRinger = hasRinger,
+                        ringerLeft = rL,
+                        ringerTop = rT,
+                        ringerRight = rR,
+                        ringerBottom = rB,
+                        ringerRadii = ringerRadii,
+                        dark = lastDark,
+                        density = rimView.resources.displayMetrics.density,
+                    )
+                }
+
+                override fun setAlpha(alpha: Int) {}
+                override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+                @Deprecated("Deprecated in Java")
+                override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+            }
+        rimView.background = drawable
+
+        val preDrawListener = ViewTreeObserver.OnPreDrawListener {
+            val enabled = GlassRim.isEnabled(rimView.context)
+            val dark = GlassRim.isDarkTheme(rimView.context)
+            rimView.getLocationInWindow(rimLoc)
+            bgView.getLocationInWindow(bgLoc)
+            val nBgL = (bgLoc[0] - rimLoc[0]).toFloat()
+            val nBgT = (bgLoc[1] - rimLoc[1]).toFloat()
+            val nBgR = nBgL + bgView.width
+            val nBgB = nBgT + bgView.height
+            bgView.readCornerRadii(fallbackRadius, nextBgRadii)
+
+            val nHasRinger =
+                drawerContainer.visibility == View.VISIBLE &&
+                    ringerBgView.visibility == View.VISIBLE &&
+                    ringerBgView.width > 0 &&
+                    ringerBgView.height > 0
+            var nRL = 0f
+            var nRT = 0f
+            var nRR = 0f
+            var nRB = 0f
+            if (nHasRinger) {
+                ringerBgView.getLocationInWindow(ringerLoc)
+                nRL = (ringerLoc[0] - rimLoc[0]).toFloat()
+                nRT = (ringerLoc[1] - rimLoc[1]).toFloat()
+                nRR = nRL + ringerBgView.width
+                nRB = nRT + ringerBgView.height
+                ringerBgView.readCornerRadii(fallbackRadius, nextRingerRadii)
+            } else {
+                nextRingerRadii.fill(0f)
+            }
+
+            val changed =
+                enabled != lastEnabled ||
+                    dark != lastDark ||
+                    nBgL != bgL ||
+                    nBgT != bgT ||
+                    nBgR != bgR ||
+                    nBgB != bgB ||
+                    nHasRinger != hasRinger ||
+                    nRL != rL ||
+                    nRT != rT ||
+                    nRR != rR ||
+                    nRB != rB ||
+                    !bgRadii.contentEquals(nextBgRadii) ||
+                    !ringerRadii.contentEquals(nextRingerRadii)
+
+            if (changed) {
+                lastEnabled = enabled
+                lastDark = dark
+                bgL = nBgL
+                bgT = nBgT
+                bgR = nBgR
+                bgB = nBgB
+                hasRinger = nHasRinger
+                rL = nRL
+                rT = nRT
+                rR = nRR
+                rB = nRB
+                System.arraycopy(nextBgRadii, 0, bgRadii, 0, 8)
+                System.arraycopy(nextRingerRadii, 0, ringerRadii, 0, 8)
+                rimView.invalidate()
+            }
+            true
+        }
+
+        val attachListener =
+            object : View.OnAttachStateChangeListener {
+                private var observerRegistered = false
+                private var observedTree: ViewTreeObserver? = null
+
+                private fun register() {
+                    if (observerRegistered) return
+                    val vto = rimView.viewTreeObserver
+                    if (vto.isAlive) {
+                        vto.addOnPreDrawListener(preDrawListener)
+                        observedTree = vto
+                        observerRegistered = true
+                    }
+                }
+
+                private fun unregister() {
+                    if (!observerRegistered) return
+                    observedTree?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDrawListener)
+                    observedTree = null
+                    observerRegistered = false
+                }
+
+                override fun onViewAttachedToWindow(v: View) = register()
+                override fun onViewDetachedFromWindow(v: View) = unregister()
+            }
+        rimView.addOnAttachStateChangeListener(attachListener)
+        if (rimView.isAttachedToWindow) {
+            attachListener.onViewAttachedToWindow(rimView)
+        }
     }
 
     private fun View.readCornerRadii(fallbackRadius: Float, out: FloatArray) {

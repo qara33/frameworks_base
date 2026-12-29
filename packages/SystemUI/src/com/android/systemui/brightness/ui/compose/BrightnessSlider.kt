@@ -168,7 +168,6 @@ fun BrightnessSlider(
             )
         }
     val colors = SystemUISliderColors.Defaults
-    val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
 
     // The value state is recreated every time gammaValue changes, so we recreate this derivedState
     // We have to use value as that's the value that changes when the user is dragging (gammaValue
@@ -322,24 +321,6 @@ fun BrightnessSlider(
                 }
             }
 
-            val trackBlurModifier =
-                if (axBlurEnabled) {
-                    Modifier
-                        .clip(RoundedCornerShape(SliderTrackRoundedCorner))
-                        .axBlurBackground(
-                            enabled = true,
-                            fallbackColor = Color.Transparent,
-                            tintColor = AxBlurSurfaceDefaults.tintColor(
-                                LocalAndroidColorScheme.current.surfaceEffect1
-                            ),
-                            cornerRadius = SliderTrackRoundedCorner,
-                            highlight = null,
-                            highlightWidth = 0.dp,
-                        )
-                } else {
-                    Modifier
-                }
-
             SliderDefaults.Track(
                 sliderState = sliderState,
                 modifier =
@@ -350,7 +331,6 @@ fun BrightnessSlider(
                                 BrightnessSliderMotionTestKeys.InactiveIconAlpha
                         }
                         .height(dimensions.trackHeight)
-                        .then(trackBlurModifier)
                         .rimBorder(
                             shape = RoundedCornerShape(SliderTrackRoundedCorner),
                             isActive = false,
@@ -454,7 +434,7 @@ private fun drawAutoBrightnessButton(
             MaterialTheme.colorScheme.primary
         } else {
             val base = LocalAndroidColorScheme.current.surfaceEffect1
-            if (glassEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base
+            if (glassEnabled && axBlurEnabled) base.copy(alpha = GlassRim.TRANSLUCENT_FILL_ALPHA) else base
         }
     )
     val iconTint by animateColorAsState(

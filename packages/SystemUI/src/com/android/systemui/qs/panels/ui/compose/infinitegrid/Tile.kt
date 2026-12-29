@@ -18,6 +18,8 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
+import android.app.ActivityManager
+import android.app.UserSwitchObserver
 import android.content.Context
 import android.content.res.Resources
 import android.database.ContentObserver
@@ -188,7 +190,7 @@ fun ContentScope.Tile(
 
         val glassEnabled = GlassRim.rememberEnabled()
         val axBlurEnabled = GlassRim.rememberAxBlurEnabled()
-        val colors = TileDefaults.getColorForState(uiState, iconOnly, glassEnabled)
+        val colors = TileDefaults.getColorForState(uiState, iconOnly, glassEnabled && axBlurEnabled)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -247,9 +249,29 @@ fun ContentScope.Tile(
             enabled = Flags.enableQsTileTooltips(),
         ) { modifier ->
             val useAxBlur = !classicStyle && axBlurEnabled
+            val isSquishVisible = isVisible() && squishiness() > 0.5f
             val tileBlurRadius = TileDefaults.tileRadius(uiState, shapeMode)
             val outerColor: () -> Color =
-                if (classicStyle || useAxBlur) { { Color.Transparent } } else { { animatedColor } }
+                if (classicStyle || (useAxBlur && isSquishVisible)) {
+                    { Color.Transparent }
+                } else {
+                    { animatedColor }
+                }
+            val axBlurModifier =
+                if (useAxBlur) {
+                    Modifier
+                        .clip(tileShape)
+                        .axBlurBackground(
+                            enabled = isSquishVisible,
+                            fallbackColor = animatedColor,
+                            tintColor = AxBlurSurfaceDefaults.tintColor(animatedColor),
+                            cornerRadius = tileBlurRadius,
+                            highlight = null,
+                            highlightWidth = 0.dp,
+                        )
+                } else {
+                    Modifier
+                }
             TileExpandable(
                 expandable = expandable,
                 color = outerColor,
@@ -257,25 +279,10 @@ fun ContentScope.Tile(
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
                 classicStyle = classicStyle,
+                innerModifier = axBlurModifier,
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
-                        .then(
-                            if (useAxBlur) {
-                                Modifier
-                                    .clip(tileShape)
-                                    .axBlurBackground(
-                                        enabled = true,
-                                        fallbackColor = animatedColor,
-                                        tintColor = AxBlurSurfaceDefaults.tintColor(animatedColor),
-                                        cornerRadius = tileBlurRadius,
-                                        highlight = null,
-                                        highlightWidth = 0.dp,
-                                    )
-                            } else {
-                                Modifier
-                            }
-                        )
                         .then(
                             if (!classicStyle) {
                                 Modifier.rimBorder(
@@ -436,6 +443,7 @@ private fun TileExpandable(
     squishiness: () -> Float,
     hapticsViewModel: TileHapticsViewModel?,
     classicStyle: Boolean,
+    innerModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
     content: @Composable (Expandable) -> Unit,
 ) {
@@ -446,6 +454,7 @@ private fun TileExpandable(
             modifier
                 .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
                 .verticalSquish(squishiness)
+                .then(innerModifier)
                 .thenIf(!classicStyle) { Modifier.clip(shape) },
         useModifierBasedImplementation = true,
     ) {
@@ -492,7 +501,7 @@ fun SmallStaticTile(
 ) {
     val glassEnabled = GlassRim.rememberEnabled()
     val shapeMode = rememberTileShapeMode()
-    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true, glassEnabled = glassEnabled)
+    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = true, glassEnabled = false)
     val tileShape = TileDefaults.animateTileShapeAsState(uiState, shapeMode).value
 
     Box(
@@ -524,7 +533,7 @@ fun LargeStaticTile(
 ) {
     val glassEnabled = GlassRim.rememberEnabled()
     val shapeMode = rememberTileShapeMode()
-    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false, glassEnabled = glassEnabled)
+    val colors = TileDefaults.getColorForState(uiState = uiState, iconOnly = false, glassEnabled = false)
     val tileShape = TileDefaults.animateTileShapeAsState(uiState, shapeMode).value
 
     Box(
@@ -819,8 +828,9 @@ private object QsTileShapeState {
             mode.intValue = read(appCtx)
             try {
                 val uri = Settings.System.getUriFor(Settings.System.QS_TILE_SHAPE)
+                val mainHandler = Handler(Looper.getMainLooper())
                 val observer =
-                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    object : ContentObserver(mainHandler) {
                         override fun onChange(selfChange: Boolean) {
                             mode.intValue = read(appCtx)
                         }
@@ -830,6 +840,14 @@ private object QsTileShapeState {
                     false,
                     observer,
                     UserHandle.USER_ALL,
+                )
+                ActivityManager.getService().registerUserSwitchObserver(
+                    object : UserSwitchObserver() {
+                        override fun onUserSwitchComplete(newUserId: Int) {
+                            mainHandler.post { mode.intValue = read(appCtx) }
+                        }
+                    },
+                    "QsTileShapeState",
                 )
             } catch (_: Throwable) {
                 // Safe fallback in unit tests or restricted contexts.
@@ -881,7 +899,8 @@ private object QsClassicStyleState {
             val appCtx = context.applicationContext ?: context
             refresh(appCtx)
             try {
-                val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                val mainHandler = Handler(Looper.getMainLooper())
+                val observer = object : ContentObserver(mainHandler) {
                     override fun onChange(selfChange: Boolean) {
                         refresh(appCtx)
                     }
@@ -899,6 +918,14 @@ private object QsClassicStyleState {
                         UserHandle.USER_ALL,
                     )
                 }
+                ActivityManager.getService().registerUserSwitchObserver(
+                    object : UserSwitchObserver() {
+                        override fun onUserSwitchComplete(newUserId: Int) {
+                            mainHandler.post { refresh(appCtx) }
+                        }
+                    },
+                    "QsClassicStyleState",
+                )
             } catch (_: Throwable) {
                 // Safe fallback in unit tests or restricted contexts.
             }
