@@ -11,6 +11,7 @@
     <item type="id" name="clock_frame" />
     <item type="id" name="clock_view_stub" />
     <item type="id" name="custom_aod_image_view" />
+    <item type="id" name="face_unlock_indicator" />
     <dimen name="custom_aod_image_size">96dp</dimen>
     <dimen name="custom_clock_frame_margin_top">20dp</dimen>
     <dimen name="clock_padding_start">24dp</dimen>

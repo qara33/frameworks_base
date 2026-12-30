@@ -1045,6 +1045,27 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                     android.util.Log.e(TAG, "Failed to attach custom clock", t);
                 }
             }
+            if (kgGroup.findViewById(R.id.face_unlock_indicator) == null) {
+                com.android.systemui.keyguard.ui.view.FaceUnlockIndicator faceIndicator =
+                        new com.android.systemui.keyguard.ui.view.FaceUnlockIndicator(mContext);
+                faceIndicator.setId(R.id.face_unlock_indicator);
+                final float density = mContext.getResources().getDisplayMetrics().density;
+                faceIndicator.setTranslationZ(8f * density);
+                int iconSize = (int) (28f * density);
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams faceLp =
+                        new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                                iconSize, iconSize);
+                faceLp.topToTop =
+                        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                faceLp.bottomToBottom =
+                        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                faceLp.startToStart =
+                        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                faceLp.endToEnd =
+                        androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                faceLp.verticalBias = 0.09f;
+                kgGroup.addView(faceIndicator, faceLp);
+            }
         }
         com.android.systemui.smartpixels.SmartPixelsController.getInstance(mContext).start();
 
