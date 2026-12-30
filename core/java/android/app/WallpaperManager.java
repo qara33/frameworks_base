@@ -3300,17 +3300,29 @@ public class WallpaperManager {
     @Keep
     @TestApi
     public void setWallpaperZoomOut(@NonNull IBinder windowToken, float zoom) {
-        if (zoom < 0 || zoom > 1f) {
-            throw new IllegalArgumentException("zoom must be between 0 and 1: " + zoom);
+        final float effectiveZoom = isDepthWallpaperEnabled() ? 1f : zoom;
+        if (effectiveZoom < 0 || effectiveZoom > 1f) {
+            throw new IllegalArgumentException("zoom must be between 0 and 1: " + effectiveZoom);
         }
         if (windowToken == null) {
             throw new IllegalArgumentException("windowToken must not be null");
         }
         try {
-            WindowManagerGlobal.getWindowSession().setWallpaperZoomOut(windowToken, zoom);
+            WindowManagerGlobal.getWindowSession().setWallpaperZoomOut(windowToken, effectiveZoom);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
+    }
+
+    private boolean isDepthWallpaperEnabled() {
+        if (mContext == null) {
+            return false;
+        }
+        boolean depthWallpaperEnabled = android.provider.Settings.System.getInt(
+                mContext.getContentResolver(), "depth_wallpaper_enabled", 0) == 1;
+        String depthWallpaperUri = android.provider.Settings.System.getString(
+                mContext.getContentResolver(), "depth_wallpaper_subject_image_uri");
+        return depthWallpaperEnabled && depthWallpaperUri != null && !depthWallpaperUri.isEmpty();
     }
 
     /**

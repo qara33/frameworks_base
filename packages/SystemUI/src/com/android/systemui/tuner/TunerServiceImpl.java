@@ -170,14 +170,50 @@ public class TunerServiceImpl extends TunerService {
         setValue(TUNER_VERSION, newVersion);
     }
 
+    private Uri getSettingUri(String key) {
+        if (key.startsWith("system:")) {
+            return Settings.System.getUriFor(key.substring(7));
+        } else if (key.startsWith("global:")) {
+            return Settings.Global.getUriFor(key.substring(7));
+        } else if (key.startsWith("secure:")) {
+            return Settings.Secure.getUriFor(key.substring(7));
+        }
+        return Settings.Secure.getUriFor(key);
+    }
+
+    private String getSettingString(String key) {
+        if (key.startsWith("system:")) {
+            return Settings.System.getStringForUser(
+                    mContentResolver, key.substring(7), mCurrentUser);
+        } else if (key.startsWith("global:")) {
+            return Settings.Global.getString(mContentResolver, key.substring(7));
+        } else if (key.startsWith("secure:")) {
+            return Settings.Secure.getStringForUser(
+                    mContentResolver, key.substring(7), mCurrentUser);
+        }
+        return Settings.Secure.getStringForUser(mContentResolver, key, mCurrentUser);
+    }
+
+    private void putSettingString(String key, String value, int user) {
+        if (key.startsWith("system:")) {
+            Settings.System.putStringForUser(mContentResolver, key.substring(7), value, user);
+        } else if (key.startsWith("global:")) {
+            Settings.Global.putString(mContentResolver, key.substring(7), value);
+        } else if (key.startsWith("secure:")) {
+            Settings.Secure.putStringForUser(mContentResolver, key.substring(7), value, user);
+        } else {
+            Settings.Secure.putStringForUser(mContentResolver, key, value, user);
+        }
+    }
+
     @Override
     public String getValue(String setting) {
-        return Settings.Secure.getStringForUser(mContentResolver, setting, mCurrentUser);
+        return getSettingString(setting);
     }
 
     @Override
     public void setValue(String setting, String value) {
-         Settings.Secure.putStringForUser(mContentResolver, setting, value, mCurrentUser);
+        putSettingString(setting, value, mCurrentUser);
     }
 
     @Override
@@ -213,14 +249,13 @@ public class TunerServiceImpl extends TunerService {
             mTunables.add(tunable);
             mLeakDetector.trackCollection(mTunables, "TunerService.mTunables");
         }
-        Uri uri = Settings.Secure.getUriFor(key);
+        Uri uri = getSettingUri(key);
         if (!mListeningUris.containsKey(uri)) {
             mListeningUris.put(uri, key);
             mContentResolver.registerContentObserver(uri, false, mObserver, mCurrentUser);
         }
         // Send the first state.
-        String value = DejankUtils.whitelistIpcs(() -> Settings.Secure
-                .getStringForUser(mContentResolver, key, mCurrentUser));
+        String value = DejankUtils.whitelistIpcs(() -> getSettingString(key));
         tunable.onTuningChanged(key, value);
     }
 
@@ -250,7 +285,7 @@ public class TunerServiceImpl extends TunerService {
         if (tunables == null) {
             return;
         }
-        String value = Settings.Secure.getStringForUser(mContentResolver, key, mCurrentUser);
+        String value = getSettingString(key);
         for (Tunable tunable : tunables) {
             tunable.onTuningChanged(key, value);
         }
@@ -258,8 +293,7 @@ public class TunerServiceImpl extends TunerService {
 
     private void reloadAll() {
         for (String key : mTunableLookup.keySet()) {
-            String value = Settings.Secure.getStringForUser(mContentResolver, key,
-                    mCurrentUser);
+            String value = getSettingString(key);
             for (Tunable tunable : mTunableLookup.get(key)) {
                 tunable.onTuningChanged(key, value);
             }

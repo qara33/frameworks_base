@@ -198,7 +198,9 @@ import com.android.systemui.statusbar.policy.UserInfoControllerImpl;
 import com.android.systemui.surfaceeffects.core.ripple.RippleShader.RippleShape;
 import com.android.systemui.topui.TopUiController;
 import com.android.systemui.util.DumpUtilsKt;
+import com.android.systemui.util.ScrimUtils;
 import com.android.systemui.util.WallpaperController;
+import com.android.systemui.util.WallpaperDepthUtils;
 import com.android.systemui.util.concurrency.DelayableExecutor;
 import com.android.systemui.util.concurrency.MessageRouter;
 import com.android.systemui.util.kotlin.JavaAdapter;
@@ -992,6 +994,26 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             });
             mScrimController.attachViews(scrimBehind, notificationsScrim, scrimInFront);
         }
+
+        WallpaperDepthUtils depthWallpaperUtils =
+                WallpaperDepthUtils.getInstance(mContext, mScrimController);
+        android.view.ViewGroup shadeRoot = getNotificationShadeWindowView();
+        android.view.View keyguardRootView = shadeRoot != null
+                ? shadeRoot.findViewById(R.id.keyguard_root_view) : null;
+        android.view.View depthWallpaperView = depthWallpaperUtils.getDepthWallpaperView();
+        if (shadeRoot != null && depthWallpaperView != null
+                && depthWallpaperView.getParent() == null) {
+            int insertIndex = keyguardRootView != null
+                    ? shadeRoot.indexOfChild(keyguardRootView) : 0;
+            shadeRoot.addView(depthWallpaperView, Math.max(0, insertIndex));
+        }
+        ScrimUtils.get(mContext).setWallpaperDepthUtils(depthWallpaperUtils);
+        depthWallpaperUtils.updateDepthWallpaper();
+        depthWallpaperUtils.updateDepthWallpaperVisibility();
+        mMainExecutor.executeDelayed(() -> {
+            depthWallpaperUtils.updateDepthWallpaper();
+            depthWallpaperUtils.updateDepthWallpaperVisibility();
+        }, 500);
 
         mLightRevealScrim.setScrimOpaqueChangedListener((opaque) -> {
             Runnable updateOpaqueness = () -> {
@@ -2284,12 +2306,14 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             }
 
             mScrimController.onScreenTurnedOn();
+            ScrimUtils.get(mContext).onScreenStateChange();
         }
 
         @Override
         public void onScreenTurnedOff() {
             Trace.beginSection("CentralSurfaces#onScreenTurnedOff");
             mFalsingCollector.onScreenOff();
+            ScrimUtils.get(mContext).onScreenStateChange();
             if (!SceneContainerFlag.isEnabled()) {
                 mScrimController.onScreenTurnedOff();
             }
