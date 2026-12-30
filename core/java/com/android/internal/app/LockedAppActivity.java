@@ -608,7 +608,7 @@ public final class LockedAppActivity extends Activity {
     private boolean canUseBiometrics() {
         final BiometricManager biometricManager = getSystemService(BiometricManager.class);
         return biometricManager != null
-                && biometricManager.canAuthenticate(Authenticators.BIOMETRIC_STRONG)
+                && biometricManager.canAuthenticate(Authenticators.BIOMETRIC_WEAK)
                         == BiometricManager.BIOMETRIC_SUCCESS;
     }
 
@@ -675,7 +675,7 @@ public final class LockedAppActivity extends Activity {
                 .setTitle(getString(R.string.biometric_dialog_default_title))
                 .setDescription(getString(R.string.locked_app_biometric_prompt_description))
                 .setLogoDescription(mPackageLabel.toString())
-                .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG)
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK)
                 .setNegativeButton(getString(R.string.app_lock_use_credential_button),
                         getMainExecutor(), (dialog, which) -> launchCredentialActivity());
         if (mPackageLogo != null) {
@@ -702,7 +702,7 @@ public final class LockedAppActivity extends Activity {
                 .setDescription(getString(R.string.locked_app_biometric_prompt_description))
                 .setLogoDescription(mPackageLabel.toString())
                 .setAllowedAuthenticators(
-                        Authenticators.BIOMETRIC_STRONG | Authenticators.DEVICE_CREDENTIAL);
+                        Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL);
         if (mPackageLogo != null) {
             biometricPromptBuilder.setLogoBitmap(mPackageLogo);
         }

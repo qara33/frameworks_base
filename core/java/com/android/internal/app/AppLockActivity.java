@@ -358,7 +358,7 @@ public class AppLockActivity extends Activity {
                 .setTitle(getString(R.string.biometric_dialog_default_title))
                 .setSubtitle(biometricPromptSubtitle)
                 .setLogoDescription(packageLabel.toString())
-                .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK
                        | Authenticators.DEVICE_CREDENTIAL);
 
         // Retrieve package logo and set it as biometric prompt's logo.
