@@ -6504,6 +6504,10 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
             IScreenCaptureObserver observer) {
         mAmInternal.enforceCallingPermission(DETECT_SCREEN_CAPTURE,
                 "registerScreenCaptureObserver");
+        if (Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.HIDE_SCREEN_CAPTURE_STATUS, 0) == 1) {
+            return;
+        }
         synchronized (mGlobalLock) {
             ActivityRecord activityRecord = ActivityRecord.forTokenLocked(activityToken);
             if (activityRecord != null) {

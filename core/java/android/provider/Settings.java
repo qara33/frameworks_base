@@ -21173,6 +21173,13 @@ public final class Settings {
         public static final String WINDOW_IGNORE_SECURE = "window_ignore_secure";
 
         /**
+         * Prevent apps from registering screen capture detection observers.
+         * @hide
+         */
+        @Readable
+        public static final String HIDE_SCREEN_CAPTURE_STATUS = "hide_screen_capture_status";
+
+        /**
          * Master toggle for per-package motion sensor blocking (1 = enabled, 0 = disabled)
          * @hide
          */
