@@ -18,6 +18,11 @@
 package com.android.systemui.keyguard.ui.view.layout.sections
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.View
 import androidx.constraintlayout.widget.Barrier
 import androidx.constraintlayout.widget.ConstraintLayout
@@ -39,6 +44,7 @@ import com.android.systemui.keyguard.ui.binder.KeyguardClockViewBinder
 import com.android.systemui.keyguard.ui.viewmodel.AodBurnInViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardClockViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardRootViewModel
+import com.android.systemui.keyguard.ui.view.layout.blueprints.transitions.IntraBlueprintTransition.Type
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockController
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockFaceLayout
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
@@ -77,6 +83,13 @@ constructor(
 ) : KeyguardSection() {
     private var disposableHandle: DisposableHandle? = null
 
+    private val customClockObserver =
+        object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                blueprintInteractor.get().refreshBlueprint(Type.DefaultTransition)
+            }
+        }
+
     override fun addViews(constraintLayout: ConstraintLayout) {}
 
     override fun bindData(constraintLayout: ConstraintLayout) {
@@ -91,21 +104,36 @@ constructor(
                 rootViewModel,
                 aodBurnInViewModel,
             )
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE),
+            false,
+            customClockObserver,
+            UserHandle.USER_ALL,
+        )
     }
 
     override fun applyConstraints(constraintSet: ConstraintSet) {
         keyguardClockViewModel.currentClock.value?.let { clock ->
-            constraintSet.applyDeltaFrom(buildConstraints(clock, constraintSet))
+            val customClockActive =
+                Settings.Secure.getIntForUser(
+                    context.contentResolver,
+                    Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE,
+                    0,
+                    UserHandle.USER_CURRENT,
+                ) != 0
+            constraintSet.applyDeltaFrom(buildConstraints(clock, constraintSet, customClockActive))
         }
     }
 
     override fun removeViews(constraintLayout: ConstraintLayout) {
+        context.contentResolver.unregisterContentObserver(customClockObserver)
         disposableHandle?.dispose()
     }
 
     private fun buildConstraints(
         clock: ClockController,
         constraintSet: ConstraintSet,
+        customClockActive: Boolean,
     ): ConstraintSet {
         // Add constraint between rootView and clockContainer
         applyDefaultConstraints(constraintSet)
@@ -114,10 +142,18 @@ constructor(
 
         // Add constraint between elements in clock and clock container
         return constraintSet.apply {
-            setVisibility(getTargetClockFace(clock).views, VISIBLE)
-            setVisibility(getNonTargetClockFace(clock).views, GONE)
-            setAlpha(getTargetClockFace(clock).views, 1F)
-            setAlpha(getNonTargetClockFace(clock).views, 0F)
+            if (customClockActive) {
+                // A custom ClockStyle view is drawn in the same root; hide the stock clock.
+                val stockClockViews =
+                    getTargetClockFace(clock).views + getNonTargetClockFace(clock).views
+                setVisibility(stockClockViews, GONE)
+                setAlpha(stockClockViews, 0F)
+            } else {
+                setVisibility(getTargetClockFace(clock).views, VISIBLE)
+                setVisibility(getNonTargetClockFace(clock).views, GONE)
+                setAlpha(getTargetClockFace(clock).views, 1F)
+                setAlpha(getNonTargetClockFace(clock).views, 0F)
+            }
 
             if (!keyguardClockViewModel.isLargeClockVisible.value) {
                 if (keyguardClockViewModel.shouldDateWeatherBeBelowSmallClock.value) {

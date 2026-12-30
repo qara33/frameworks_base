@@ -9200,6 +9200,53 @@ public final class Settings {
         @Readable
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_FACE = "lock_screen_custom_clock_face";
 
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_STYLE = "lock_screen_custom_clock_style";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_COLOR_MODE = "lock_screen_custom_clock_color_mode";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_CUSTOM_COLOR = "lock_screen_custom_clock_custom_color";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_OPACITY = "lock_screen_custom_clock_opacity";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_TOP = "lock_screen_custom_clock_margin_top";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SIZE = "lock_screen_custom_clock_size_scale";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_AOD_ANIM = "lock_screen_custom_clock_aod_anim";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_ALBUM_ART_COLOR = "lock_screen_custom_clock_album_art_color";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_WOBBLE_ON_CHARGE = "lock_screen_custom_clock_wobble_on_charge";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_START = "lock_screen_custom_clock_margin_start";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ENABLED = "lock_screen_custom_clock_gradient_enabled";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_COLOR_START = "lock_screen_custom_clock_gradient_color_start";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_COLOR_END = "lock_screen_custom_clock_gradient_color_end";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ANCHOR_Y = "lock_screen_custom_clock_gradient_anchor_y";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_RADIUS = "lock_screen_custom_clock_gradient_radius";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_HYPER_BLUR = "lock_screen_custom_clock_hyper_blur";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_ENABLED = "lock_screen_custom_clock_shadow_enabled";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_COLOR = "lock_screen_custom_clock_shadow_color";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_SOFTNESS = "lock_screen_custom_clock_shadow_softness";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_SHADOW_OPACITY = "lock_screen_custom_clock_shadow_opacity";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_TILT_X = "lock_screen_custom_clock_tilt_x";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_TILT_Y = "lock_screen_custom_clock_tilt_y";
+        /** @hide */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_ROTATION = "lock_screen_custom_clock_rotation";
+
         /**
          * Indicates which clock face to show on lock screen and AOD while docked.
          * @hide

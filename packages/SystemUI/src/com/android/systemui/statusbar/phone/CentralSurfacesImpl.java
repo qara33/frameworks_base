@@ -1015,6 +1015,38 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
             depthWallpaperUtils.updateDepthWallpaperVisibility();
         }, 500);
 
+        if (keyguardRootView instanceof android.view.ViewGroup) {
+            android.view.ViewGroup kgGroup = (android.view.ViewGroup) keyguardRootView;
+            if (kgGroup.findViewById(R.id.clock_frame) == null) {
+                try {
+                    android.view.View customClock = android.view.LayoutInflater.from(mContext)
+                            .inflate(R.layout.keyguard_clock_style, kgGroup, false);
+                    // ConstraintLayout children must have a valid ID for ConstraintSet.clone().
+                    customClock.setId(android.view.View.generateViewId());
+                    customClock.setClickable(false);
+                    customClock.setLongClickable(false);
+                    customClock.setFocusable(false);
+                    customClock.setFocusableInTouchMode(false);
+                    // Keep custom clock below the keyguard status bar (10dp) so it never hides it.
+                    customClock.setTranslationZ(
+                            2f * mContext.getResources().getDisplayMetrics().density);
+                    androidx.constraintlayout.widget.ConstraintLayout.LayoutParams clockLp =
+                            new androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(
+                                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+                    clockLp.topToTop =
+                            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                    clockLp.startToStart =
+                            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                    clockLp.endToEnd =
+                            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID;
+                    kgGroup.addView(customClock, clockLp);
+                } catch (Throwable t) {
+                    android.util.Log.e(TAG, "Failed to attach custom clock", t);
+                }
+            }
+        }
+
         mLightRevealScrim.setScrimOpaqueChangedListener((opaque) -> {
             Runnable updateOpaqueness = () -> {
                 mNotificationShadeWindowController.setLightRevealScrimOpaque(

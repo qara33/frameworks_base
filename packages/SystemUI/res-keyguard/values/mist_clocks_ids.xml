@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: crDroid Android Project
+     SPDX-FileCopyrightText: 2026 MistOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <item type="id" name="original_alpha" />
+    <item type="id" name="original_text_color" />
+    <item type="id" name="original_typeface" />
+    <item type="id" name="clock_frame" />
+    <item type="id" name="clock_view_stub" />
+    <item type="id" name="custom_aod_image_view" />
+    <dimen name="custom_aod_image_size">96dp</dimen>
+    <dimen name="custom_clock_frame_margin_top">20dp</dimen>
+    <dimen name="clock_padding_start">24dp</dimen>
+    <dimen name="weather_image_max_size">24dp</dimen>
+</resources>
