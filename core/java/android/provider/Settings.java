@@ -6380,6 +6380,13 @@ public final class Settings {
         public static final String NOTIFICATION_GUTS_KILL_APP_BUTTON =
                 "notification_guts_kill_app_button";
 
+        /** @hide */
+        public static final String SMART_PIXELS_ENABLE = "smart_pixels_enable";
+        /** @hide */
+        public static final String SMART_PIXELS_PATTERN = "smart_pixels_pattern";
+        /** @hide */
+        public static final String SMART_PIXELS_SHIFT_TIMEOUT = "smart_pixels_shift_timeout";
+
         /**
          * Show app volume rows in volume panel
          * @hide
@@ -21178,6 +21185,13 @@ public final class Settings {
          */
         @Readable
         public static final String HIDE_SCREEN_CAPTURE_STATUS = "hide_screen_capture_status";
+
+        /**
+         * Block Google PairIP license verification activities.
+         * @hide
+         */
+        @Readable
+        public static final String BLOCK_PAIRIP_LICENSE_CHECK = "block_pairip_license_check";
 
         /**
          * Master toggle for per-package motion sensor blocking (1 = enabled, 0 = disabled)

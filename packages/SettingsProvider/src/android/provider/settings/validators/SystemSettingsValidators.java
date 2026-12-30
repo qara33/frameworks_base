@@ -305,5 +305,8 @@ public class SystemSettingsValidators {
         VALIDATORS.put("shake_gestures_action", new InclusiveIntegerRangeValidator(0, 15));
         VALIDATORS.put("shake_gestures_intensity", new InclusiveIntegerRangeValidator(1, 12));
         VALIDATORS.put("three_finger_gesture", BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.SMART_PIXELS_ENABLE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.SMART_PIXELS_PATTERN, new InclusiveIntegerRangeValidator(0, 6));
+        VALIDATORS.put(System.SMART_PIXELS_SHIFT_TIMEOUT, new InclusiveIntegerRangeValidator(0, 60));
     }
 }

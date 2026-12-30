@@ -1046,6 +1046,7 @@ public class CentralSurfacesImpl implements CoreStartable, CentralSurfaces {
                 }
             }
         }
+        com.android.systemui.smartpixels.SmartPixelsController.getInstance(mContext).start();
 
         mLightRevealScrim.setScrimOpaqueChangedListener((opaque) -> {
             Runnable updateOpaqueness = () -> {

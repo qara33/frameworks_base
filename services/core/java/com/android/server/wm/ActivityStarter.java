@@ -1113,6 +1113,16 @@ class ActivityStarter {
 
         final IApplicationThread caller = request.caller;
         Intent intent = request.intent;
+        if (intent != null && intent.getComponent() != null) {
+            final String cls = intent.getComponent().getClassName();
+            if ((cls.contains("com.pairip.licensecheck.LicenseActivity")
+                    || cls.contains("com.pairip.licensecheck.LicenseCheckActivity"))
+                    && android.provider.Settings.Global.getInt(
+                            mService.mContext.getContentResolver(),
+                            android.provider.Settings.Global.BLOCK_PAIRIP_LICENSE_CHECK, 0) == 1) {
+                return ActivityManager.START_ABORTED;
+            }
+        }
         NeededUriGrants intentGrants = request.intentGrants;
         String resolvedType = request.resolvedType;
         ActivityInfo aInfo = request.activityInfo;
