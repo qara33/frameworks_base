@@ -178,6 +178,31 @@ public class QRCodeScannerController implements
     }
 
     /**
+     * Returns true if a QR scanner component is configured via resource overlay or DeviceConfig,
+     * safe to call before observers are registered.
+     */
+    public boolean hasConfiguredScannerActivity() {
+        if (mIntent != null) {
+            return isActivityCallable(mIntent);
+        }
+        String activity = mDeviceConfigProxy.getString(
+                DeviceConfig.NAMESPACE_SYSTEMUI,
+                SystemUiDeviceConfigFlags.DEFAULT_QR_CODE_SCANNER, "");
+        if (Objects.equals(activity, "")) {
+            activity = getDefaultScannerActivity();
+        }
+        if (activity == null || activity.isEmpty()) {
+            return false;
+        }
+        ComponentName componentName = ComponentName.unflattenFromString(activity);
+        if (componentName == null) {
+            return false;
+        }
+        Intent intent = new Intent().setComponent(componentName);
+        return isActivityCallable(intent);
+    }
+
+    /**
      * Register the change observers for {@link QRCodeScannerChangeEvent}
      *
      * @param events {@link QRCodeScannerChangeEvent} events that need to be handled.
