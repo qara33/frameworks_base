@@ -7501,9 +7501,21 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     }
 
     private class TorchModeCallback extends CameraManager.TorchCallback {
+        private boolean isRearFlashCamera(String cameraId) {
+            if (cameraId == null) return false;
+            if (mRearFlashCameraId == null) {
+                try {
+                    getRearFlashCameraId();
+                } catch (CameraAccessException e) {
+                    return false;
+                }
+            }
+            return cameraId.equals(mRearFlashCameraId);
+        }
+
         @Override
         public void onTorchModeChanged(String cameraId, boolean enabled) {
-            if (!cameraId.equals(mRearFlashCameraId)) return;
+            if (!isRearFlashCamera(cameraId)) return;
             mTorchEnabled = enabled;
             if (!mTorchEnabled) {
                 cancelTorchOff();
@@ -7512,7 +7524,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         @Override
         public void onTorchModeUnavailable(String cameraId) {
-            if (!cameraId.equals(mRearFlashCameraId)) return;
+            if (!isRearFlashCamera(cameraId)) return;
             mTorchEnabled = false;
             cancelTorchOff();
         }
